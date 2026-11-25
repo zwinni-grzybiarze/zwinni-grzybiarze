@@ -1,5 +1,9 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using OS.WebApi.Infrastructure;
+using OS.WebApiDto;
 
 namespace OS.WebApi.IntegrationTests;
 

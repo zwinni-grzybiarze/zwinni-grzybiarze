@@ -15,12 +15,8 @@ public class GrzybiarzController(
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<GrzybiarzPublicResponse>>> List(
-        CancellationToken cancellationToken)
-    {
         var items = await service.ListAsync(cancellationToken);
         return Ok(items.Select(GrzybiarzDtoMapper.ToPublicResponse).ToList());
-    }
-
     [HttpGet("me")]
     public async Task<ActionResult<GrzybiarzResponse>> GetMe(CancellationToken cancellationToken)
     {

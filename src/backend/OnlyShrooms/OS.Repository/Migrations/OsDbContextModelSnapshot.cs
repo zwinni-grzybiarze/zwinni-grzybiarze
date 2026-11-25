@@ -67,6 +67,9 @@ namespace OS.Repository.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .IsRequired()
                         .HasColumnType("INTEGER");
+                    b.Property<string>("GoogleSubject")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("EmailConfirmationTokenHash")
                         .HasMaxLength(128)
@@ -101,6 +104,8 @@ namespace OS.Repository.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("GoogleSubject")
+                        .IsUnique();
                     b.HasIndex("EmailConfirmationTokenHash");
 
                     b.HasIndex("PasswordResetTokenHash");

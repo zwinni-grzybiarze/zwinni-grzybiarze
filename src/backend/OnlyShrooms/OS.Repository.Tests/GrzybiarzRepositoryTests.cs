@@ -96,4 +96,73 @@ public class GrzybiarzRepositoryTests
         Assert.AreEqual(firstResult.Id, secondResult.Id);
         Assert.AreEqual(firstResult.Imie, secondResult.Imie);
     }
+
+    [TestMethod]
+    public async Task AddAsync_StoresGoogleSubject_AndLookupBySubjectWorks()
+    {
+        var grzybiarz = Create();
+        grzybiarz.GoogleSubject = "sub-123";
+
+        await _repository.AddAsync(grzybiarz);
+        var found = await _repository.GetByGoogleSubjectAsync("sub-123");
+
+        Assert.IsNotNull(found);
+        Assert.AreEqual(grzybiarz.Email, found.Email);
+    }
+
+    [TestMethod]
+    public async Task AddAsync_SameSubjectDifferentEmail_ReturnsExistingBySubject()
+    {
+        var first = Create();
+        first.GoogleSubject = "sub-123";
+        var added = await _repository.AddAsync(first);
+
+        var second = Create();
+        second.Email = "changed@com.com";
+        second.GoogleSubject = "sub-123";
+        var result = await _repository.AddAsync(second);
+
+        Assert.AreEqual(added.Id, result.Id);
+        Assert.AreEqual(1, await _context.Grzybiarze.CountAsync());
+    }
+
+    [TestMethod]
+    public async Task Database_RejectsDuplicateEmail()
+    {
+        _context.Grzybiarze.Add(new OS.Entities.GrzybiarzEntity { Email = "dup@com.com", Imie = "A", Nazwisko = "B" });
+        _context.Grzybiarze.Add(new OS.Entities.GrzybiarzEntity { Email = "dup@com.com", Imie = "C", Nazwisko = "D" });
+
+        await Assert.ThrowsExactlyAsync<DbUpdateException>(() => _context.SaveChangesAsync());
+    }
+
+    [TestMethod]
+    public async Task Database_RejectsDuplicateGoogleSubject()
+    {
+        _context.Grzybiarze.Add(new OS.Entities.GrzybiarzEntity { Email = "a@com.com", GoogleSubject = "s", Imie = "A", Nazwisko = "B" });
+        _context.Grzybiarze.Add(new OS.Entities.GrzybiarzEntity { Email = "b@com.com", GoogleSubject = "s", Imie = "C", Nazwisko = "D" });
+
+        await Assert.ThrowsExactlyAsync<DbUpdateException>(() => _context.SaveChangesAsync());
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_ChangesNamesAndSubject()
+    {
+        var added = await _repository.AddAsync(Create());
+        added.GoogleSubject = "sub-9";
+        added.Imie = "Nowe";
+
+        var updated = await _repository.UpdateAsync(added);
+
+        Assert.IsNotNull(updated);
+        Assert.AreEqual("sub-9", updated.GoogleSubject);
+        Assert.AreEqual("Nowe", updated.Imie);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_UnknownId_ReturnsNull()
+    {
+        var result = await _repository.UpdateAsync(new Grzybiarz { Id = 999, Email = "x@com.com" });
+
+        Assert.IsNull(result);
+    }
 }

@@ -1,11 +1,13 @@
-using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.WebUtilities;
 using OS.Interfaces.Services;
 using OS.Model;
+using OS.WebApiDto;
+using OS.WebApi.Infrastructure;
 using OS.WebApiDto;
 
 namespace OS.WebApi.Controllers;
@@ -15,7 +17,8 @@ namespace OS.WebApi.Controllers;
 public class AuthController(
     IAuthService authService,
     IGrzybiarzService grzybiarzService,
-    IConfiguration configuration) : ControllerBase
+    IAuthCodeStore authCodeStore,
+    FrontendOptions frontendOptions) : ControllerBase
 {
     [AllowAnonymous]
     [EnableRateLimiting("auth-login")]
@@ -49,13 +52,24 @@ public class AuthController(
         }
         catch (UnauthorizedAccessException)
         {
+        try
+        {
+            await grzybiarzService.AddAsync(userIdentity);
+        }
+        catch (ValidationFailedException)
+        {
+            await HttpContext.SignOutAsync(GoogleCookie.Scheme);
             return Unauthorized();
         }
 
         var jwt = authService.CreateJwt(grzybiarz);
-        var frontendUrl = configuration["Frontend:Url"]
-                          ?? throw new InvalidOperationException("Frontend:Url is not configured.");
+        var code = authCodeStore.Store(jwt);
+        await HttpContext.SignOutAsync(GoogleCookie.Scheme);
         var callbackUrl = $"{frontendUrl.TrimEnd('/')}/#/auth/callback?token={WebUtility.UrlEncode(jwt)}&email={WebUtility.UrlEncode(grzybiarz.Email)}";
+
+        // The Flutter app uses hash routing, so the query must live inside the fragment.
+        var callbackRoute = QueryHelpers.AddQueryString("/auth/callback", "code", code);
+        var callbackUrl = $"{frontendOptions.Url.TrimEnd('/')}/#{callbackRoute}";
         return Redirect(callbackUrl);
     }
 
@@ -67,6 +81,13 @@ public class AuthController(
         CancellationToken cancellationToken)
     {
         await authService.RegisterAsync(
+    [HttpPost("exchange")]
+    public ActionResult<TokenResponse> Exchange([FromBody] ExchangeCodeRequest request)
+    {
+        var token = authCodeStore.Consume(request.Code);
+        return token is null
+            ? Unauthorized()
+            : Ok(new TokenResponse { Token = token });
             request.Email,
             request.Password,
             request.Imie,

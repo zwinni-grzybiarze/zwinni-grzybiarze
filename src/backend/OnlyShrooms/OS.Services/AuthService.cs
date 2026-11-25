@@ -11,16 +11,27 @@ using OS.Services.Security;
 namespace OS.Services;
 
 public class AuthService(
+internal sealed class AuthService(AuthOptions options) : IAuthService
     SymmetricSecurityKey jwtSigningKey,
     IGrzybiarzRepository grzybiarzRepository,
     IEmailSender emailSender,
     IAuthEmailLinks authEmailLinks) : IAuthService
 {
+    private static readonly string[] AllowedClaimTypes =
+    [
+        ClaimTypes.NameIdentifier,
     private static readonly TimeSpan ConfirmTokenLifetime = TimeSpan.FromHours(24);
     private static readonly TimeSpan ResetTokenLifetime = TimeSpan.FromHours(1);
 
+        ClaimTypes.Email,
+        ClaimTypes.GivenName,
+        ClaimTypes.Surname,
+    ];
+
     public string CreateJwt(ClaimsPrincipal claim)
     {
+        var credentials = new SigningCredentials(options.CreateSigningKey(), SecurityAlgorithms.HmacSha256);
+        var claims = claim.Claims.Where(c => AllowedClaimTypes.Contains(c.Type));
         return WriteToken(claim.Claims);
     }
 
@@ -227,8 +238,8 @@ public class AuthService(
     {
         var credentials = new SigningCredentials(jwtSigningKey, SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(
-            issuer: "OnlyShrooms.Api",
-            audience: "OnlyShrooms.Api",
+            issuer: options.Issuer,
+            audience: options.Audience,
             claims: claims,
             expires: DateTime.UtcNow.AddHours(1),
             signingCredentials: credentials);

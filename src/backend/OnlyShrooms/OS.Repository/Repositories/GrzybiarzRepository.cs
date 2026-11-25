@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using OS.Interfaces.Repositories;
 using OS.Model;
@@ -8,11 +9,14 @@ namespace OS.Repository.Repositories;
 internal sealed class GrzybiarzRepository(OsDbContext context)
     : IGrzybiarzRepository
 {
+    private const int SqliteConstraintErrorCode = 19;
+    private const int SqliteConstraintUniqueExtendedErrorCode = 2067;
+
     public async Task<Grzybiarz> AddAsync(
         Grzybiarz grzybiarz,
         CancellationToken cancellationToken = default)
     {
-        var existingGrzybiarz = await GetByEmailAsync(grzybiarz.Email, cancellationToken);
+        var existingGrzybiarz = await FindExistingAsync(grzybiarz, cancellationToken);
         if (existingGrzybiarz is not null)
         {
             return existingGrzybiarz;
@@ -25,22 +29,17 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
             await context.SaveChangesAsync(cancellationToken);
             return GrzybiarzMapper.ToModel(entity);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
             context.ChangeTracker.Clear();
 
-            var createdByConcurrentRequest = await context.Grzybiarze
-                .AsNoTracking()
-                .SingleOrDefaultAsync(
-                    user => user.Email == grzybiarz.Email,
-                    cancellationToken);
-
+            var createdByConcurrentRequest = await FindExistingAsync(grzybiarz, cancellationToken);
             if (createdByConcurrentRequest is null)
             {
                 throw;
             }
 
-            return GrzybiarzMapper.ToModel(createdByConcurrentRequest);
+            return createdByConcurrentRequest;
         }
     }
 
@@ -60,7 +59,6 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
             await context.SaveChangesAsync(cancellationToken);
             return (GrzybiarzMapper.ToModel(existing), Created: false, AlreadyConfirmed: false);
         }
-
         var entity = GrzybiarzMapper.ToNewEntity(candidate);
         context.Grzybiarze.Add(entity);
         try
@@ -143,12 +141,20 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
 
     public async Task<Grzybiarz?> GetByIdAsync(
         int id,
+    public async Task<Grzybiarz?> GetByGoogleSubjectAsync(
+        string googleSubject,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await context.Grzybiarze
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
         CancellationToken cancellationToken = default)
     {
         var result = await context.Grzybiarze
             .AsNoTracking()
             .SingleOrDefaultAsync(
                 user => user.Id == id && user.EmailConfirmed,
+                user => user.GoogleSubject == googleSubject,
                 cancellationToken);
         return result is null ? null : GrzybiarzMapper.ToModel(result);
     }
@@ -176,7 +182,39 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
                 cancellationToken);
         return result is null ? null : GrzybiarzMapper.ToModel(result);
     }
+    public async Task<Grzybiarz?> UpdateAsync(
+        Grzybiarz grzybiarz,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await context.Grzybiarze
+            .SingleOrDefaultAsync(user => user.Id == grzybiarz.Id, cancellationToken);
+        if (entity is null)
+        {
+            return null;
+        }
 
+        entity.GoogleSubject = grzybiarz.GoogleSubject;
+        entity.Email = grzybiarz.Email;
+        entity.Imie = grzybiarz.Imie;
+        entity.Nazwisko = grzybiarz.Nazwisko;
+        await context.SaveChangesAsync(cancellationToken);
+        return GrzybiarzMapper.ToModel(entity);
+    }
+
+    private async Task<Grzybiarz?> FindExistingAsync(
+        Grzybiarz grzybiarz,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(grzybiarz.GoogleSubject))
+        {
+            var bySubject = await GetByGoogleSubjectAsync(grzybiarz.GoogleSubject, cancellationToken);
+            if (bySubject is not null)
+            {
+                return bySubject;
+            }
+        }
+
+        return await GetByEmailAsync(grzybiarz.Email, cancellationToken);
     public async Task<Grzybiarz?> GetByPasswordResetTokenHashAsync(
         string tokenHash,
         CancellationToken cancellationToken = default)
@@ -188,4 +226,11 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
                 cancellationToken);
         return result is null ? null : GrzybiarzMapper.ToModel(result);
     }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+        => exception.InnerException is SqliteException
+        {
+            SqliteErrorCode: SqliteConstraintErrorCode,
+            SqliteExtendedErrorCode: SqliteConstraintUniqueExtendedErrorCode,
+        };
 }

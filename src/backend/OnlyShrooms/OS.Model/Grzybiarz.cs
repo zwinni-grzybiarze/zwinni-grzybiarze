@@ -11,6 +11,7 @@ public class Grzybiarz
 
     public int Id { get; set; }
     public string Email
+    public string? GoogleSubject { get; set; }
     {
         get => _email;
         set

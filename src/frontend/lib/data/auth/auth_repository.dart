@@ -6,7 +6,7 @@ abstract class AuthRepository {
   Stream<Grzybiarz?> get authStateChanges;
 
   Future<void> signInWithGoogle({bool register = false});
-  Future<void> completeGoogleLogin(String token, {String? email});
+  Future<void> completeGoogleLogin(String code);
   Future<void> registerWithEmail({
     required String email,
     required String password,
