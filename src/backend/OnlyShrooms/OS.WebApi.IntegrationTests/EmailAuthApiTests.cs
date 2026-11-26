@@ -194,6 +194,7 @@ public sealed partial class EmailAuthApiTests
             var identity = new ClaimsPrincipal(new ClaimsIdentity(
             [
                 new Claim(ClaimTypes.Email, email),
+                new Claim("email_verified", "true"),
                 new Claim(ClaimTypes.GivenName, "Google"),
                 new Claim(ClaimTypes.Surname, "Victim"),
             ],
@@ -291,6 +292,7 @@ public sealed partial class EmailAuthApiTests
             await service.AddAsync(new ClaimsPrincipal(new ClaimsIdentity(
             [
                 new Claim(ClaimTypes.Email, googleEmail),
+                new Claim("email_verified", "true"),
                 new Claim(ClaimTypes.GivenName, "Gosia"),
                 new Claim(ClaimTypes.Surname, "Chmura"),
             ], "Google")));

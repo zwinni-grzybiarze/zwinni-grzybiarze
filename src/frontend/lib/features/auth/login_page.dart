@@ -79,8 +79,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             email: _email.text.trim(),
             password: _password.text,
           );
-      if (mounted) context.go('/');
+      if (!mounted) return;
+      context.go('/');
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _localError = e.toString().replaceFirst('Bad state: ', '');
       });
@@ -107,6 +109,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             imie: _imie.text.trim(),
             nazwisko: _nazwisko.text.trim(),
           );
+      if (!mounted) return;
       setState(() {
         _localSuccess =
             'Konto utworzone. Sprawdź e-mail i kliknij link potwierdzający, a potem zaloguj się.';
@@ -114,6 +117,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         _confirm.clear();
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _localError = e.toString().replaceFirst('Bad state: ', '');
       });
@@ -129,11 +133,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       await ref
           .read(authControllerProvider.notifier)
           .requestPasswordReset(_email.text.trim());
+      if (!mounted) return;
       setState(() {
         _localSuccess =
             'Jeśli konto istnieje, wysłaliśmy instrukcję resetu hasła na e-mail.';
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _localError = e.toString().replaceFirst('Bad state: ', '');
       });

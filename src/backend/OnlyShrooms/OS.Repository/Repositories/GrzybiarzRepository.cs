@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using OS.Entities;
 using OS.Interfaces.Repositories;
 using OS.Model;
 using OS.Repository.Mapping;
@@ -57,7 +56,7 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
             if (existing.EmailConfirmed)
                 return (GrzybiarzMapper.ToModel(existing), Created: false, AlreadyConfirmed: true);
 
-            ApplyUnconfirmedRegistration(existing, candidate);
+            GrzybiarzMapper.ApplyUnconfirmedRegistration(existing, candidate);
             await context.SaveChangesAsync(cancellationToken);
             return (GrzybiarzMapper.ToModel(existing), Created: false, AlreadyConfirmed: false);
         }
@@ -81,22 +80,10 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
             if (winner.EmailConfirmed)
                 return (GrzybiarzMapper.ToModel(winner), Created: false, AlreadyConfirmed: true);
 
-            ApplyUnconfirmedRegistration(winner, candidate);
+            GrzybiarzMapper.ApplyUnconfirmedRegistration(winner, candidate);
             await context.SaveChangesAsync(cancellationToken);
             return (GrzybiarzMapper.ToModel(winner), Created: false, AlreadyConfirmed: false);
         }
-    }
-
-    private static void ApplyUnconfirmedRegistration(GrzybiarzEntity target, Grzybiarz candidate)
-    {
-        target.Imie = candidate.Imie;
-        target.Nazwisko = candidate.Nazwisko;
-        target.PasswordHash = candidate.PasswordHash;
-        target.EmailConfirmed = false;
-        target.EmailConfirmationTokenHash = candidate.EmailConfirmationTokenHash;
-        target.EmailConfirmationTokenExpiresUtc = candidate.EmailConfirmationTokenExpiresUtc;
-        target.PasswordResetTokenHash = null;
-        target.PasswordResetTokenExpiresUtc = null;
     }
 
     public async Task<Grzybiarz> UpdateAsync(
@@ -107,15 +94,7 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
             .SingleOrDefaultAsync(user => user.Id == grzybiarz.Id, cancellationToken)
             ?? throw new InvalidOperationException($"Grzybiarz {grzybiarz.Id} not found.");
 
-        entity.Email = grzybiarz.Email;
-        entity.Imie = grzybiarz.Imie;
-        entity.Nazwisko = grzybiarz.Nazwisko;
-        entity.PasswordHash = grzybiarz.PasswordHash;
-        entity.EmailConfirmed = grzybiarz.EmailConfirmed;
-        entity.EmailConfirmationTokenHash = grzybiarz.EmailConfirmationTokenHash;
-        entity.EmailConfirmationTokenExpiresUtc = grzybiarz.EmailConfirmationTokenExpiresUtc;
-        entity.PasswordResetTokenHash = grzybiarz.PasswordResetTokenHash;
-        entity.PasswordResetTokenExpiresUtc = grzybiarz.PasswordResetTokenExpiresUtc;
+        GrzybiarzMapper.UpdateEntity(grzybiarz, entity);
 
         await context.SaveChangesAsync(cancellationToken);
         return GrzybiarzMapper.ToModel(entity);

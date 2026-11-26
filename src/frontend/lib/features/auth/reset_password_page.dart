@@ -64,10 +64,12 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
             token: token,
             newPassword: _password.text,
           );
+      if (!mounted) return;
       setState(() {
         _success = 'Hasło zmienione. Możesz się zalogować.';
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString().replaceFirst('Bad state: ', '');
       });

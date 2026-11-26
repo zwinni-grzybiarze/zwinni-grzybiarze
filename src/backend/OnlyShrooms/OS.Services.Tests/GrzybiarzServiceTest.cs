@@ -51,6 +51,7 @@ public class GrzybiarzServiceTest
         var identity = new ClaimsPrincipal(new ClaimsIdentity(
         [
             new Claim(ClaimTypes.Email, "Victim@Example.com"),
+            new Claim("email_verified", "true"),
             new Claim(ClaimTypes.GivenName, "Google"),
             new Claim(ClaimTypes.Surname, "User"),
         ], "Google"));
@@ -109,6 +110,19 @@ public class GrzybiarzServiceTest
         [
             new Claim(ClaimTypes.Email, "unverified@example.com"),
             new Claim("email_verified", "false"),
+        ], "Google"));
+
+        await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() => _service.AddAsync(identity));
+    }
+
+    [TestMethod]
+    public async Task AddAsync_MissingEmailVerifiedClaim_ThrowsUnauthorized()
+    {
+        var identity = new ClaimsPrincipal(new ClaimsIdentity(
+        [
+            new Claim(ClaimTypes.Email, "unverified@example.com"),
+            new Claim(ClaimTypes.GivenName, "Google"),
+            new Claim(ClaimTypes.Surname, "User"),
         ], "Google"));
 
         await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() => _service.AddAsync(identity));

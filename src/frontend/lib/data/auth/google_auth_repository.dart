@@ -40,8 +40,11 @@ class GoogleAuthRepository implements AuthRepository {
       if (data == null) return;
       _user = Grzybiarz.fromJson(data);
       _controller.add(_user);
-    } on DioException {
-      await _storage.delete(key: _jwtKey);
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == 401 || status == 403 || status == 404) {
+        await _storage.delete(key: _jwtKey);
+      }
     }
   }
 

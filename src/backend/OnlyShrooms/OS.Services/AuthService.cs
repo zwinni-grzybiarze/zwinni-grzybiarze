@@ -49,18 +49,7 @@ public class AuthService(
         email = NormalizeEmail(email);
         imie = (imie ?? string.Empty).Trim();
         nazwisko = (nazwisko ?? string.Empty).Trim();
-
-        if (!IsValidEmail(email))
-            throw new ValidationFailedException("Podaj poprawny adres e-mail.");
-        PasswordRules.EnsureValid(password);
-        if (string.IsNullOrWhiteSpace(imie))
-            throw new ValidationFailedException("Imię jest wymagane.");
-        if (imie.Length > MaxNameLength)
-            throw new ValidationFailedException($"Imię może mieć maksymalnie {MaxNameLength} znaków.");
-        if (string.IsNullOrWhiteSpace(nazwisko))
-            throw new ValidationFailedException("Nazwisko jest wymagane.");
-        if (nazwisko.Length > MaxNameLength)
-            throw new ValidationFailedException($"Nazwisko może mieć maksymalnie {MaxNameLength} znaków.");
+        EnsureValidRegistration(email, password, imie, nazwisko);
 
         var rawToken = TokenHasher.CreateRawToken();
         var passwordHash = PasswordHasher.Hash(password);
@@ -246,6 +235,25 @@ public class AuthService(
             expires: DateTime.UtcNow.AddHours(1),
             signingCredentials: credentials);
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    private static void EnsureValidRegistration(
+        string email,
+        string password,
+        string imie,
+        string nazwisko)
+    {
+        if (!IsValidEmail(email))
+            throw new ValidationFailedException("Podaj poprawny adres e-mail.");
+        PasswordRules.EnsureValid(password);
+        if (string.IsNullOrWhiteSpace(imie))
+            throw new ValidationFailedException("Imię jest wymagane.");
+        if (imie.Length > MaxNameLength)
+            throw new ValidationFailedException($"Imię może mieć maksymalnie {MaxNameLength} znaków.");
+        if (string.IsNullOrWhiteSpace(nazwisko))
+            throw new ValidationFailedException("Nazwisko jest wymagane.");
+        if (nazwisko.Length > MaxNameLength)
+            throw new ValidationFailedException($"Nazwisko może mieć maksymalnie {MaxNameLength} znaków.");
     }
 
     private static string NormalizeEmail(string email) =>

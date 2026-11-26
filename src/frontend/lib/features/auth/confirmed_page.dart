@@ -32,6 +32,8 @@ class _ConfirmedPageState extends ConsumerState<ConfirmedPage> {
     } else if (rawToken.isNotEmpty) {
       _confirming = true;
       _runConfirm(rawToken);
+    } else {
+      _failed = true;
     }
   }
 

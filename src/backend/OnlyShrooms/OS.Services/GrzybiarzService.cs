@@ -17,11 +17,11 @@ internal sealed class GrzybiarzService(IGrzybiarzRepository repository) : IGrzyb
             throw new ArgumentException("Valid email is required", nameof(userIdentity));
 
         var emailVerified = userIdentity.FindFirst("email_verified")?.Value;
-        if (string.Equals(emailVerified, "false", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(emailVerified, "true", StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException("Adres e-mail konta Google nie jest zweryfikowany.");
 
-        var imie = Truncate(userIdentity.FindFirst(ClaimTypes.GivenName)?.Value?.Trim(), MaxNameLength);
-        var nazwisko = Truncate(userIdentity.FindFirst(ClaimTypes.Surname)?.Value?.Trim(), MaxNameLength);
+        var imie = TruncateName(userIdentity.FindFirst(ClaimTypes.GivenName)?.Value?.Trim(), MaxNameLength);
+        var nazwisko = TruncateName(userIdentity.FindFirst(ClaimTypes.Surname)?.Value?.Trim(), MaxNameLength);
         if (string.IsNullOrWhiteSpace(imie))
             imie = "Google";
         if (string.IsNullOrWhiteSpace(nazwisko))
@@ -81,7 +81,7 @@ internal sealed class GrzybiarzService(IGrzybiarzRepository repository) : IGrzyb
         return await repository.AddAsync(grzybiarz, cancellationToken);
     }
 
-    private static string? Truncate(string? value, int maxLength) =>
+    private static string? TruncateName(string? value, int maxLength) =>
         string.IsNullOrEmpty(value) || value.Length <= maxLength
             ? value
             : value[..maxLength];
