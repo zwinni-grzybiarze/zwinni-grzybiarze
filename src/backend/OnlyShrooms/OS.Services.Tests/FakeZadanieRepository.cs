@@ -29,20 +29,33 @@ internal sealed class FakeZadanieRepository : IZadanieRepository
     public Task<Zadanie?> UpdateAsync(
         Zadanie zadanie,
         CancellationToken cancellationToken = default,
-        bool updateGrzybobranieId = true)
+        bool updateGrzybobranieId = true,
+        bool updateAssignedToId = true,
+        int? authorizedCreatedById = null)
     {
-        LastUpdated = zadanie;
         var index = _items.FindIndex(i => i.Id == zadanie.Id);
         if (index < 0)
         {
             return Task.FromResult<Zadanie?>(null);
         }
 
+        var existing = _items[index];
+        if (existing.CreatedById is int createdById
+            && createdById != authorizedCreatedById)
+        {
+            return Task.FromResult<Zadanie?>(null);
+        }
         if (!updateGrzybobranieId)
         {
-            zadanie.GrzybobranieId = _items[index].GrzybobranieId;
+            zadanie.GrzybobranieId = existing.GrzybobranieId;
+        }
+        zadanie.CreatedById = existing.CreatedById;
+        if (!updateAssignedToId)
+        {
+            zadanie.AssignedToId = existing.AssignedToId;
         }
 
+        LastUpdated = zadanie;
         _items[index] = zadanie;
         return Task.FromResult<Zadanie?>(zadanie);
     }

@@ -5,10 +5,12 @@ import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybobranie.dart';
+import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/domain/status.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
+import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
 class ZadanieEditPage extends ConsumerStatefulWidget {
@@ -36,8 +38,12 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
   final _nazwa = TextEditingController();
   final _opis = TextEditingController();
   List<Grzybobranie> _grzybobrania = const [];
+  List<Grzybiarz> _grzybiarze = const [];
   String _grzybobranieSelection = '';
+  String _assignedToSelection = '';
   String? _grzybobraniaError;
+  String? _grzybiarzeError;
+  String? _createdById;
   ZadanieStatus _status = ZadanieStatus.otwarte;
   bool _loading = true;
   bool _saving = false;
@@ -69,6 +75,15 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
     } catch (e) {
       _grzybobraniaError = e.toString();
     }
+    try {
+      final users = await ref.read(grzybiarzRepositoryProvider).list();
+      users.sort(
+        (left, right) => left.displayName.compareTo(right.displayName),
+      );
+      _grzybiarze = users;
+    } catch (e) {
+      _grzybiarzeError = e.toString();
+    }
     if (!mounted) return;
     if (!widget.isNew) {
       final ctrl = ref.read(zadaniaControllerProvider.notifier);
@@ -79,6 +94,8 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
         _nazwa.text = z.nazwa;
         _opis.text = z.opis ?? '';
         _grzybobranieSelection = z.grzybobranieId ?? '';
+        _assignedToSelection = z.assignedToId ?? '';
+        _createdById = z.createdById ?? _createdById;
         _status = z.status ?? ZadanieStatus.otwarte;
       }
     }
@@ -94,7 +111,7 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    
+
     setState(() => _saving = true);
     final item = Zadanie(
       id: _existingId ?? 'new',
@@ -102,6 +119,7 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
       grzybobranieId: _grzybobranieSelection.isEmpty
           ? null
           : _grzybobranieSelection,
+      assignedToId: _assignedToSelection.isEmpty ? null : _assignedToSelection,
       opis: _opis.text.trim(),
       fields: {'status': _status.apiValue},
     );
@@ -143,6 +161,17 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  String get _createdByLabel {
+    final id = _createdById;
+    if (id == null || id.isEmpty) {
+      return widget.isNew ? 'Ustawiane automatycznie przy zapisie' : '—';
+    }
+    for (final user in _grzybiarze) {
+      if (user.id == id) return user.displayName;
+    }
+    return 'id: $id';
   }
 
   @override
@@ -214,6 +243,61 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
                           maxLines: 4,
                         ),
                         const SizedBox(height: 12),
+                        TextFormField(
+                          initialValue: _createdByLabel,
+                          readOnly: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Utworzone przez',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          // ignore: deprecated_member_use
+                          value: _assignedToSelection,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Przypisane do',
+                          ),
+                          items: [
+                            const DropdownMenuItem<String>(
+                              value: '',
+                              child: Text('Nieprzypisane'),
+                            ),
+                            ..._grzybiarze.map(
+                              (user) => DropdownMenuItem<String>(
+                                value: user.id,
+                                child: Text(
+                                  user.displayName,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                            if (_assignedToSelection.isNotEmpty &&
+                                !_grzybiarze.any(
+                                  (user) => user.id == _assignedToSelection,
+                                ))
+                              DropdownMenuItem<String>(
+                                value: _assignedToSelection,
+                                child: Text(
+                                  'Użytkownik (id: $_assignedToSelection)',
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) => setState(
+                            () => _assignedToSelection = value ?? '',
+                          ),
+                        ),
+                        if (_grzybiarzeError != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Nie udało się wczytać listy użytkowników: '
+                            '$_grzybiarzeError',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
                         DropdownButtonFormField<String>(
                           // ignore: deprecated_member_use
                           value: _grzybobranieSelection,
@@ -264,8 +348,9 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
                         DropdownButtonFormField<ZadanieStatus>(
                           // ignore: deprecated_member_use
                           value: _status,
-                          decoration:
-                              const InputDecoration(labelText: 'Status'),
+                          decoration: const InputDecoration(
+                            labelText: 'Status',
+                          ),
                           items: ZadanieStatus.values
                               .map(
                                 (s) => DropdownMenuItem(

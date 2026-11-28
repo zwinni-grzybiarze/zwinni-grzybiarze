@@ -37,19 +37,33 @@ internal sealed class ZadanieRepository(OsDbContext context) : IZadanieRepositor
     public async Task<Zadanie?> UpdateAsync(
         Zadanie zadanie,
         CancellationToken cancellationToken = default,
-        bool updateGrzybobranieId = true)
+        bool updateGrzybobranieId = true,
+        bool updateAssignedToId = true,
+        int? authorizedCreatedById = null)
     {
         var entity = await context.Zadania.SingleOrDefaultAsync(e => e.Id == zadanie.Id, cancellationToken);
         if (entity is null)
         {
             return null;
         }
+        if (entity.CreatedById is int createdById
+            && createdById != authorizedCreatedById)
+        {
+            return null;
+        }
 
         var existingGrzybobranieId = entity.GrzybobranieId;
+        var existingCreatedById = entity.CreatedById;
+        var existingAssignedToId = entity.AssignedToId;
         ZadanieMapper.UpdateEntity(zadanie, entity);
         if (!updateGrzybobranieId)
         {
             entity.GrzybobranieId = existingGrzybobranieId;
+        }
+        entity.CreatedById = existingCreatedById;
+        if (!updateAssignedToId)
+        {
+            entity.AssignedToId = existingAssignedToId;
         }
 
         await context.SaveChangesAsync(cancellationToken);

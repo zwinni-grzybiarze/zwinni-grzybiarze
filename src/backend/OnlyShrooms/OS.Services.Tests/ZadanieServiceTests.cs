@@ -7,6 +7,7 @@ public sealed class ZadanieServiceTests
 {
     private FakeZadanieRepository _repository = null!;
     private FakeGrzybobranieRepository _grzybobranieRepository = null!;
+    private FakeGrzybiarzRepository _grzybiarzRepository = null!;
     private ZadanieService _service = null!;
 
     [TestInitialize]
@@ -14,14 +15,18 @@ public sealed class ZadanieServiceTests
     {
         _repository = new FakeZadanieRepository();
         _grzybobranieRepository = new FakeGrzybobranieRepository();
-        _service = new ZadanieService(_repository, _grzybobranieRepository);
+        _grzybiarzRepository = new FakeGrzybiarzRepository();
+        _service = new ZadanieService(
+            _repository,
+            _grzybobranieRepository,
+            _grzybiarzRepository);
     }
 
     private static Zadanie Valid() => new()
     {
         Nazwa = "Maślaki",
         Opis = "Opis",
-        Status = ZadanieStatus.Zarchiwizowane,
+        Status = ZadanieStatus.Otwarte,
     };
 
     [TestMethod]
@@ -62,6 +67,34 @@ public sealed class ZadanieServiceTests
     }
 
     [TestMethod]
+    public async Task CreateAsync_UnknownAssignedToId_ThrowsBeforeAdding()
+    {
+        var input = Valid();
+        input.AssignedToId = 404;
+
+        await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.CreateAsync(input));
+
+        Assert.IsNull(_repository.LastAdded);
+    }
+
+    [TestMethod]
+    public async Task CreateAsync_ExistingAssignedToId_SavesAssignment()
+    {
+        var grzybiarz = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "assigned@example.com",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        });
+        var input = Valid();
+        input.AssignedToId = grzybiarz.Id;
+
+        var created = await _service.CreateAsync(input);
+
+        Assert.AreEqual(grzybiarz.Id, created.AssignedToId);
+    }
+
+    [TestMethod]
     public async Task UpdateAsync_UsesRouteIdAndSavesChanges()
     {
         var created = await _service.CreateAsync(Valid());
@@ -94,6 +127,122 @@ public sealed class ZadanieServiceTests
         await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.UpdateAsync(created.Id, changes));
 
         Assert.IsNull(_repository.LastUpdated);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_UnknownAssignedToId_ThrowsBeforeUpdating()
+    {
+        var created = await _service.CreateAsync(Valid());
+        var changes = Valid();
+        changes.AssignedToId = 404;
+
+        await Assert.ThrowsExactlyAsync<ValidationFailedException>(
+            () => _service.UpdateAsync(created.Id, changes));
+
+        Assert.IsNull(_repository.LastUpdated);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_OmittedAssignedToId_PreservesExistingAssignment()
+    {
+        var grzybiarz = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "preserved@example.com",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        });
+        var created = Valid();
+        created.AssignedToId = grzybiarz.Id;
+        var task = await _service.CreateAsync(created);
+
+        var updated = await _service.UpdateAsync(
+            task.Id,
+            Valid(),
+            default,
+            true,
+            false);
+
+        Assert.IsNotNull(updated);
+        Assert.AreEqual(grzybiarz.Id, updated.AssignedToId);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_NullAssignedToId_ClearsExistingAssignment()
+    {
+        var grzybiarz = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "cleared@example.com",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        });
+        var created = Valid();
+        created.AssignedToId = grzybiarz.Id;
+        var task = await _service.CreateAsync(created);
+        var changes = Valid();
+        changes.AssignedToId = null;
+
+        var updated = await _service.UpdateAsync(
+            task.Id,
+            changes,
+            default,
+            true,
+            true);
+
+        Assert.IsNotNull(updated);
+        Assert.IsNull(updated.AssignedToId);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_OwnedTaskByCreator_SavesChanges()
+    {
+        var task = Valid();
+        task.CreatedById = 42;
+        var created = await _service.CreateAsync(task);
+
+        var updated = await _service.UpdateAsync(
+            created.Id,
+            Valid(),
+            default,
+            true,
+            true,
+            42);
+
+        Assert.IsNotNull(updated);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_OwnedTaskByAnotherUser_ThrowsForbidden()
+    {
+        var task = Valid();
+        task.CreatedById = 42;
+        var created = await _service.CreateAsync(task);
+
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(
+            () => _service.UpdateAsync(
+                created.Id,
+                Valid(),
+                default,
+                true,
+                true,
+                7));
+
+        Assert.IsNull(_repository.LastUpdated);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_UnownedTaskByAnotherUser_SavesChanges()
+    {
+        var created = await _service.CreateAsync(Valid());
+
+        var updated = await _service.UpdateAsync(
+            created.Id,
+            Valid(),
+            default,
+            true,
+            true,
+            7);
+
+        Assert.IsNotNull(updated);
     }
 
     [TestMethod]

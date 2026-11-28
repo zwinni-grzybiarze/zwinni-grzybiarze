@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using OS.Interfaces.Repositories;
+using OS.Model;
 
 namespace OS.WebApi.IntegrationTests;
 
@@ -40,6 +41,38 @@ public sealed partial class GrzybiarzApiTests
         Assert.AreEqual(HttpStatusCode.NotFound, anonymous.StatusCode);
         Assert.AreEqual(HttpStatusCode.NotFound, authenticated.StatusCode);
     }
+    [TestMethod]
+    public async Task GetAll_Unauthenticated_Returns401()
+    {
+        var response = await _client.GetAsync("/api/grzybiarze");
+
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task GetAll_Authenticated_ReturnsMinimalUserDetails()
+    {
+        using var factory = _factory.CreateAuthenticatedFactory("viewer@example.test");
+        using var client = factory.CreateClient();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IGrzybiarzRepository>();
+        await repository.AddAsync(new Grzybiarz
+        {
+            Email = "listed@example.test",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        });
+
+        var users = await client.GetFromJsonAsync<JsonElement[]>("/api/grzybiarze");
+
+        Assert.IsNotNull(users);
+        var user = users.Single();
+        Assert.AreEqual("Ada", user.GetProperty("imie").GetString());
+        Assert.AreEqual("Las", user.GetProperty("nazwisko").GetString());
+        Assert.IsTrue(user.GetProperty("grzybiarzId").GetInt32() > 0);
+        Assert.IsFalse(user.TryGetProperty("email", out _));
+    }
+
 
     [TestMethod]
     public async Task List_Unauthenticated_Returns401()

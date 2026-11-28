@@ -53,6 +53,17 @@ public class GrzybiarzRepositoryTests
     }
 
     [TestMethod]
+    public async Task GetAllAsync_ReturnsExistingUsers()
+    {
+        var added = await _repository.AddAsync(Create());
+
+        var users = await _repository.GetAllAsync();
+
+        Assert.AreEqual(1, users.Count);
+        Assert.AreEqual(added.Id, users[0].Id);
+    }
+
+    [TestMethod]
     public async Task GetOrCreate_AddDuplicatedChangedEntity_ReturnsExistingEntity()
     {
         var grzybiarz = Create();

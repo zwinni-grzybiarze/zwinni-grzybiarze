@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:onlyshrooms/core/page_response.dart';
 import 'package:onlyshrooms/data/zadanie/zadanie_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
+import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
@@ -50,6 +51,27 @@ void main() {
     expect(controller.detailLoading, isFalse);
     expect(controller.error, isNull);
   });
+
+  test(
+    'status filters default to open and closed and can be toggled',
+    () async {
+      expect(controller.selectedStatuses, {
+        ZadanieStatus.otwarte,
+        ZadanieStatus.zamkniete,
+      });
+
+      await controller.toggleStatusFilter(ZadanieStatus.zarchiwizowane);
+
+      expect(controller.selectedStatuses, ZadanieStatus.values.toSet());
+
+      await controller.toggleStatusFilter(ZadanieStatus.otwarte);
+
+      expect(controller.selectedStatuses, {
+        ZadanieStatus.zamkniete,
+        ZadanieStatus.zarchiwizowane,
+      });
+    },
+  );
 
   test('loadDetail reports repository failures', () async {
     repository.failGetById = true;
@@ -123,6 +145,10 @@ class _FakeZadanieRepository implements ZadanieRepository {
     int page = 0,
     int size = 10,
     String? sort,
+    bool assignedToMe = true,
+    bool createdByMe = true,
+    String? currentUserId,
+    Set<ZadanieStatus>? statuses,
   }) async {
     lastQuery = nazwa;
     lastPage = page;

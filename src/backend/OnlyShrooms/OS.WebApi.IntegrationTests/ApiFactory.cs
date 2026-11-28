@@ -43,6 +43,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         return factory.CreateClient();
     }
 
+    public AuthenticatedApiFactory CreateAuthenticatedFactory(string? email = null)
+        => new(email);
+
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
@@ -61,7 +64,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         }
     }
 
-    protected sealed class AuthenticatedApiFactory(string? email = null) : WebApplicationFactory<Program>
+    public sealed class AuthenticatedApiFactory(string? email = null) : WebApplicationFactory<Program>
     {
         private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"os-tests-auth-{Guid.NewGuid():N}.db");
 
@@ -89,12 +92,7 @@ public class ApiFactory : WebApplicationFactory<Program>
                     options.DefaultScheme = TestAuthScheme;
                 });
 
-                services.AddAuthorization(options =>
-                {
-                    options.FallbackPolicy = new AuthorizationPolicyBuilder(TestAuthScheme)
-                        .RequireAuthenticatedUser()
-                        .Build();
-                });
+                services.AddAuthorization();
             });
         }
 

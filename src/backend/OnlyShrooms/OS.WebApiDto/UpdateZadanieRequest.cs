@@ -27,6 +27,21 @@ public class UpdateZadanieRequest
         }
     }
 
+    private int? _assignedToId;
+
+    [JsonIgnore]
+    public bool AssignedToIdSpecified { get; private set; }
+
+    public int? AssignedToId
+    {
+        get => _assignedToId;
+        set
+        {
+            _assignedToId = value;
+            AssignedToIdSpecified = true;
+        }
+    }
+
     [Required]
     public ZadanieStatusDto? Status { get; set; }
 }

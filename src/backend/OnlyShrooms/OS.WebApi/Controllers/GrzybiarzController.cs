@@ -13,6 +13,23 @@ namespace OS.WebApi.Controllers;
 public class GrzybiarzController(
     IGrzybiarzService service) : ControllerBase
 {
+    /// <summary>Returns the users available for task assignment.</summary>
+    [Authorize]
+    [HttpGet]
+    [ProducesResponseType(typeof(IEnumerable<GrzybiarzListItemResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IEnumerable<GrzybiarzListItemResponse>>> GetAll(
+        CancellationToken cancellationToken)
+    {
+        var items = await service.GetAllAsync(cancellationToken);
+        return Ok(items
+            .Select(user => new GrzybiarzListItemResponse(
+                user.Id,
+                user.Imie,
+                user.Nazwisko))
+            .ToArray());
+    }
+
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<GrzybiarzPublicResponse>>> List(
         CancellationToken cancellationToken)

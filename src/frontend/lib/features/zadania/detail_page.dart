@@ -6,6 +6,7 @@ import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
+import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
 class ZadanieDetailPage extends ConsumerStatefulWidget {
@@ -22,8 +23,10 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   String? _grzybobranieName;
+  List<Grzybiarz> _grzybiarze = const [];
   bool _grzybobranieLoading = false;
   Object? _grzybobranieError;
+  Object? _grzybiarzeError;
 
   @override
   void initState() {
@@ -39,6 +42,13 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage>
     if (!mounted) return;
     final zadanie = ref.read(zadaniaControllerProvider).selected;
     final grzybobranieId = zadanie?.grzybobranieId;
+    try {
+      _grzybiarze = await ref.read(grzybiarzRepositoryProvider).list();
+    } catch (error) {
+      _grzybiarzeError = error;
+    }
+    if (!mounted) return;
+    setState(() {});
     if (zadanie?.id != widget.id || grzybobranieId == null) return;
 
     setState(() {
@@ -85,8 +95,7 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage>
         shadowColor: Colors.transparent,
         toolbarHeight: kToolbarHeight,
         leading: BackButton(
-          onPressed: () =>
-              popOrGo(context, widget.returnToPath ?? '/zadania'),
+          onPressed: () => popOrGo(context, widget.returnToPath ?? '/zadania'),
         ),
         title: Text(
           z?.nazwa != null ? 'Zadanie „${z!.nazwa}”' : 'Zadanie',
@@ -172,6 +181,8 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage>
                   grzybobranieName: _grzybobranieName,
                   grzybobranieLoading: _grzybobranieLoading,
                   grzybobranieError: _grzybobranieError,
+                  grzybiarze: _grzybiarze,
+                  grzybiarzeError: _grzybiarzeError,
                 ),
                 _MembersTab(zadanieId: z.id),
               ],
@@ -226,7 +237,9 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage>
       nazwisko: nazwisko.text.trim(),
       email: email.text.trim().isEmpty ? null : email.text.trim(),
     );
-    await ref.read(zadaniaControllerProvider.notifier).addMember(zadanieId, member);
+    await ref
+        .read(zadaniaControllerProvider.notifier)
+        .addMember(zadanieId, member);
   }
 }
 
@@ -236,12 +249,16 @@ class _OverviewTab extends ConsumerWidget {
     required this.grzybobranieName,
     required this.grzybobranieLoading,
     required this.grzybobranieError,
+    required this.grzybiarze,
+    required this.grzybiarzeError,
   });
 
   final String itemId;
   final String? grzybobranieName;
   final bool grzybobranieLoading;
   final Object? grzybobranieError;
+  final List<Grzybiarz> grzybiarze;
+  final Object? grzybiarzeError;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -258,6 +275,8 @@ class _OverviewTab extends ConsumerWidget {
         : grzybobranieError != null
         ? 'Nie udało się wczytać nazwy — id: $grzybobranieId'
         : '${grzybobranieName ?? 'Grzybobranie'} ($grzybobranieId)';
+    final createdBy = _userLabel(z.createdById);
+    final assignedTo = _userLabel(z.assignedToId);
 
     return AdaptivePage(
       child: SingleChildScrollView(
@@ -273,9 +292,13 @@ class _OverviewTab extends ConsumerWidget {
               if (compact) ...[
                 _stackRow('Status', z.status?.label ?? '—'),
                 _stackRow('Grzybobranie', grzybobranie),
+                _stackRow('Utworzone przez', createdBy),
+                _stackRow('Przypisane do', assignedTo),
               ] else ...[
                 _row('Status', z.status?.label ?? '—'),
                 _row('Grzybobranie', grzybobranie),
+                _row('Utworzone przez', createdBy),
+                _row('Przypisane do', assignedTo),
               ],
               const SizedBox(height: 12),
               Text('Opis', style: Theme.of(context).textTheme.titleMedium),
@@ -286,6 +309,16 @@ class _OverviewTab extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  String _userLabel(String? id) {
+    if (id == null || id.isEmpty) return '—';
+    for (final user in grzybiarze) {
+      if (user.id == id) return user.displayName;
+    }
+    return grzybiarzeError == null
+        ? 'id: $id'
+        : 'id: $id (nie udało się wczytać nazwy)';
   }
 
   Widget _row(String label, String value) {
@@ -345,8 +378,7 @@ class _MembersTab extends ConsumerWidget {
           : ListView.separated(
               padding: context.pagePadding,
               itemCount: members.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: 6),
+              separatorBuilder: (context, index) => const SizedBox(height: 6),
               itemBuilder: (context, i) {
                 final m = members[i];
                 return Card(

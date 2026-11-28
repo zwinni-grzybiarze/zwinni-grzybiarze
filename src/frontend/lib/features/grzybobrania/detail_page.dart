@@ -6,6 +6,7 @@ import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybobranie.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
+import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
@@ -377,7 +378,13 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
       final result = <Zadanie>[];
       var page = 0;
       while (true) {
-        final response = await repository.list(page: page, size: 100);
+        final response = await repository.list(
+          page: page,
+          size: 100,
+          assignedToMe: false,
+          createdByMe: false,
+          statuses: Set.of(ZadanieStatus.values),
+        );
         result.addAll(response.content);
         if (!response.hasNext) break;
         page = response.number + 1;
@@ -422,7 +429,12 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                     ),
                   )
                 : _zadania.isEmpty
-                ? const Center(child: Text('Brak zadań',style: TextStyle(color: OnlyShroomsTheme.cream)))
+                ? const Center(
+                    child: Text(
+                      'Brak zadań',
+                      style: TextStyle(color: OnlyShroomsTheme.cream),
+                    ),
+                  )
                 : ListView.separated(
                     padding: context.pagePadding.copyWith(
                       top: context.isCompact ? 12 : 16,
@@ -439,7 +451,7 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                             zadanie.status?.label ?? 'Bez statusu',
                           ),
                           trailing: const Icon(Icons.chevron_right),
-                          onTap: () {
+                          onTap: () async {
                             final returnTo = Uri(
                               path: '/grzybobrania/${widget.grzybobranieId}',
                               queryParameters: {'tab': 'zadania'},
@@ -448,7 +460,8 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                               path: '/zadania/${zadanie.id}',
                               queryParameters: {'returnTo': returnTo},
                             );
-                            context.push(taskLocation.toString());
+                            await context.push(taskLocation.toString());
+                            if (mounted) await _loadZadania();
                           },
                         ),
                       );
@@ -485,8 +498,7 @@ class _MembersTab extends ConsumerWidget {
           : ListView.separated(
               padding: context.pagePadding,
               itemCount: members.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: 6),
+              separatorBuilder: (context, index) => const SizedBox(height: 6),
               itemBuilder: (context, i) {
                 final m = members[i];
                 return Card(

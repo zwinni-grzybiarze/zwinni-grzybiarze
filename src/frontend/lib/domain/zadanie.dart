@@ -9,6 +9,8 @@ class Zadanie {
     required this.nazwa,
     this.opis,
     this.kolejnosc,
+    this.createdById,
+    this.assignedToId,
     this.fields = const {},
     this.czlonkowie = const [],
   });
@@ -18,6 +20,8 @@ class Zadanie {
   final String nazwa;
   final String? opis;
   final int? kolejnosc;
+  final String? createdById;
+  final String? assignedToId;
   final List<Grzybiarz> czlonkowie;
   final Map<String, dynamic> fields;
 
@@ -39,6 +43,8 @@ class Zadanie {
       ..remove('nazwa')
       ..remove('opis')
       ..remove('kolejnosc')
+      ..remove('createdById')
+      ..remove('assignedToId')
       ..remove('czlonkowie');
 
     return Zadanie(
@@ -49,6 +55,8 @@ class Zadanie {
       nazwa: (json['nazwa'] as String?) ?? '',
       opis: json['opis'] as String?,
       kolejnosc: (json['kolejnosc'] as num?)?.toInt(),
+      createdById: (json['createdById'] ?? json['CreatedById'])?.toString(),
+      assignedToId: (json['assignedToId'] ?? json['AssignedToId'])?.toString(),
       czlonkowie:
           (json['czlonkowie'] as List?)
               ?.map(
@@ -68,6 +76,11 @@ class Zadanie {
     'nazwa': nazwa,
     if (opis != null) 'opis': opis,
     if (kolejnosc != null) 'kolejnosc': kolejnosc,
+    if (createdById != null)
+      'createdById': int.tryParse(createdById!) ?? createdById,
+    'assignedToId': assignedToId == null
+        ? null
+        : int.tryParse(assignedToId!) ?? assignedToId,
     if (czlonkowie.isNotEmpty)
       'czlonkowie': czlonkowie.map((e) => e.toJson()).toList(),
     ...fields,
@@ -88,6 +101,9 @@ class Zadanie {
     String? nazwa,
     String? opis,
     int? kolejnosc,
+    String? createdById,
+    String? assignedToId,
+    bool clearAssignedTo = false,
     List<Grzybiarz>? czlonkowie,
     Map<String, dynamic>? fields,
   }) {
@@ -97,6 +113,8 @@ class Zadanie {
       nazwa: nazwa ?? this.nazwa,
       opis: opis ?? this.opis,
       kolejnosc: kolejnosc ?? this.kolejnosc,
+      createdById: createdById ?? this.createdById,
+      assignedToId: clearAssignedTo ? null : assignedToId ?? this.assignedToId,
       czlonkowie: czlonkowie ?? this.czlonkowie,
       fields: fields ?? this.fields,
     );

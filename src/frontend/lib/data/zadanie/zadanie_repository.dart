@@ -1,5 +1,6 @@
 import 'package:onlyshrooms/core/page_response.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
+import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 
 abstract class ZadanieRepository {
@@ -8,6 +9,10 @@ abstract class ZadanieRepository {
     int page = 0,
     int size = 10,
     String? sort,
+    bool assignedToMe = true,
+    bool createdByMe = true,
+    String? currentUserId,
+    Set<ZadanieStatus>? statuses,
   });
 
   Future<Zadanie?> getById(String id);

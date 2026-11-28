@@ -13,5 +13,7 @@ public interface IZadanieRepository
     Task<Zadanie?> UpdateAsync(
         Zadanie zadanie,
         CancellationToken cancellationToken = default,
-        bool updateGrzybobranieId = true);
+        bool updateGrzybobranieId = true,
+        bool updateAssignedToId = true,
+        int? authorizedCreatedById = null);
 }

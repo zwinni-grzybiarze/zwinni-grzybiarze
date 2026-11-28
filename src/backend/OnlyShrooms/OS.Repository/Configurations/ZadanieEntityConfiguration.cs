@@ -19,5 +19,15 @@ internal sealed class ZadanieEntityConfiguration : IEntityTypeConfiguration<Zada
             .WithMany()
             .HasForeignKey(e => e.GrzybobranieId)
             .OnDelete(DeleteBehavior.SetNull);
+        builder
+            .HasOne<GrzybiarzEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedById)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder
+            .HasOne<GrzybiarzEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.AssignedToId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
