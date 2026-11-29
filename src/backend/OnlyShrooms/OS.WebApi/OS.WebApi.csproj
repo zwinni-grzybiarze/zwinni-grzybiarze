@@ -2,8 +2,6 @@
 
   <PropertyGroup>
     <UserSecretsId>3ce031c0-51b8-4719-ba1c-f3976b3791ae</UserSecretsId>
-    <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
-    <DockerfileContext>..\..\..\..</DockerfileContext>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,12 +10,49 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" />
     <PackageReference Include="Moq" />
     <PackageReference Include="Riok.Mapperly" PrivateAssets="all" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
   </ItemGroup>
+
+  <PropertyGroup>
+    <FrontendDir>$(MSBuildProjectDirectory)\..\..\..\frontend</FrontendDir>
+    <FrontendWwwroot>$(MSBuildProjectDirectory)\wwwroot</FrontendWwwroot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Every Flutter source file; generated folders are excluded. -->
+    <FrontendInputs Include="$(FrontendDir)\**\*" Exclude="$(FrontendDir)\build\**;$(FrontendDir)\.dart_tool\**;$(FrontendDir)\.idea\**" />
+    <!-- Tells the Visual Studio fast up-to-date check that Dart-only changes require a build. -->
+    <UpToDateCheckInput Include="@(FrontendInputs)" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+
+  <!-- Local debug only: rebuilds the Flutter web app into wwwroot whenever any frontend source is newer than
+       wwwroot/index.html (Inputs/Outputs incremental check). Opt out with -p:SkipFrontendBuild=true.
+       Release/Docker builds are unaffected; the Dockerfile builds the frontend in its own stage. -->
+  <Target Name="BuildFrontendLocal" BeforeTargets="BeforeBuild"
+          Inputs="@(FrontendInputs)" Outputs="$(FrontendWwwroot)\index.html"
+          Condition="'$(Configuration)' == 'Debug' And '$(SkipFrontendBuild)' != 'true'">
+    <Exec Command="flutter --version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true"
+          StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="FlutterExitCode" />
+    </Exec>
+    <Error Condition="'$(FlutterExitCode)' != '0'"
+           Text="Flutter SDK not found. Install it and add it to PATH, or build with -p:SkipFrontendBuild=true (the backend then serves no frontend)." />
+
+    <Exec WorkingDirectory="$(FrontendDir)" Command="flutter pub get" />
+    <Exec WorkingDirectory="$(FrontendDir)"
+          Command="flutter build web --release --no-wasm-dry-run --pwa-strategy=none --dart-define=USE_MOCK_DATA=false --dart-define=API_BASE=" />
+
+    <RemoveDir Directories="$(FrontendWwwroot)" />
+    <ItemGroup>
+      <FrontendBuildFiles Include="$(FrontendDir)\build\web\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FrontendBuildFiles)"
+          DestinationFiles="@(FrontendBuildFiles->'$(FrontendWwwroot)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Touch Files="$(FrontendWwwroot)\index.html" />
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\OS.WebApiDto\OS.WebApiDto.csproj" />

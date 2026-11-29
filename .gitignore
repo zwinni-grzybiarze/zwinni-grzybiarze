@@ -75,3 +75,5 @@ deploy/tls/
 *.tmp
 *.orig
 *.csproj.user
+
+src/backend/OnlyShrooms/OS.WebApi/wwwroot/

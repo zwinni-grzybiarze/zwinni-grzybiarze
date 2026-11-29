@@ -16,8 +16,4 @@
     <InternalsVisibleTo Include="OS.Repository.Tests" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Migrations\" />
-  </ItemGroup>
-
 </Project>

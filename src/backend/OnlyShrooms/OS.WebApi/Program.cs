@@ -15,6 +15,7 @@ using OS.WebApi.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 
 var builder = WebApplication.CreateBuilder(args);
+StartupConfigurationCheck.EnsureConfigured(builder.Configuration);
 
 // Add services to the container.
 
