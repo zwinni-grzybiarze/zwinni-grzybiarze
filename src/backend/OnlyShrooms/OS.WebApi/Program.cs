@@ -10,9 +10,12 @@ using OS.Repository.DependencyInjection;
 using OS.Services.DependencyInjection;
 using OS.WebApi.Controllers;
 using OS.WebApi.Hubs;
+using OS.Services;
 using OS.WebApi.Infrastructure;
+using Microsoft.AspNetCore.Authentication;
 
 var builder = WebApplication.CreateBuilder(args);
+StartupConfigurationCheck.EnsureConfigured(builder.Configuration);
 
 // Add services to the container.
 
@@ -65,6 +68,18 @@ builder.Host.UseDefaultServiceProvider(options =>
     options.ValidateScopes = true;
     options.ValidateOnBuild = true;
 });
+var authOptions = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>()
+                  ?? new AuthOptions();
+authOptions.Validate();
+builder.Services.AddSingleton(authOptions);
+
+var frontendOptions = builder.Configuration.GetSection(FrontendOptions.SectionName).Get<FrontendOptions>()
+                      ?? new FrontendOptions();
+if (string.IsNullOrWhiteSpace(frontendOptions.Url))
+    throw new InvalidOperationException("Frontend:Url is not configured.");
+builder.Services.AddSingleton(frontendOptions);
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<IAuthCodeStore, AuthCodeStore>();
 
 var isTesting = builder.Environment.IsEnvironment("Testing");
 var authEmailPermitLimit = int.TryParse(builder.Configuration["RateLimiting:AuthEmailPermitLimit"], out var parsedEmailLimit) && parsedEmailLimit > 0
@@ -115,7 +130,6 @@ if (jwtSecretBytes.Length < 32)
         "Jwt:Secret must be at least 32 bytes (256 bits) for HMAC-SHA256.");
 }
 var jwtSigningKey = new SymmetricSecurityKey(jwtSecretBytes);
-builder.Services.AddSingleton(jwtSigningKey);
 builder.Services
     .AddAuthentication(options =>
     {
@@ -127,8 +141,7 @@ builder.Services
     {
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.None;
-        options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;        options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
         options.SlidingExpiration = false;
     })
     .AddGoogle("Google", options =>
@@ -138,6 +151,7 @@ builder.Services
         options.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]
                                 ?? throw new InvalidOperationException("Google:ClientSecret is not configured.");
         options.SignInScheme = GoogleCookie.Scheme;
+        options.ClaimActions.MapJsonKey("email_verified", "email_verified");
         options.CallbackPath = new PathString("/signin-google");
         options.ClaimActions.MapJsonKey("email_verified", "email_verified");
     })
@@ -149,12 +163,11 @@ builder.Services
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            ValidIssuer = "OnlyShrooms.Api",
-            ValidAudience = "OnlyShrooms.Api",
-            IssuerSigningKey = jwtSigningKey
+            ValidIssuer = authOptions.Issuer,
+            ValidAudience = authOptions.Audience,
+            IssuerSigningKey = authOptions.CreateSigningKey()
         };
     });
-
 
 var app = builder.Build();
 await app.Services.MigrateOsDatabaseAsync();
@@ -167,7 +180,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-// app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
+{
+    app.UseHttpsRedirection();
+}
 
 // Showcase / tunnel deploys: never let browsers or Cloudflare keep a stale Flutter shell.
 // Previously only index.html was no-cache; main.dart.js / icons kept serving old PWAs after redeploy.

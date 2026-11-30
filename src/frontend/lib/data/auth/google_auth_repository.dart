@@ -9,6 +9,13 @@ import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Backend-driven auth: Google OAuth + email/password.
+///   1. [signInWithGoogle] navigates the browser to `/api/auth/google/login`.
+///   2. The backend mints a JWT, keeps it server-side under a one-time code
+///      (valid for 60 seconds, single use) and redirects the browser to
+///      `{frontendUrl}/#/auth/callback?code=<code>`.
+///   3. The callback page calls [completeGoogleLogin] with the received code,
+///      which exchanges it for the JWT via `POST /api/auth/exchange`.
+///   4. The JWT is stored in [FlutterSecureStorage] under key `jwt`.
 class GoogleAuthRepository implements AuthRepository {
   GoogleAuthRepository(this._dio);
 
@@ -59,11 +66,28 @@ class GoogleAuthRepository implements AuthRepository {
     )) {
       throw StateError('Could not launch $uri');
     }
+    // redirects back to /#/auth/callback?code=<code>.
   }
 
   @override
-  Future<void> completeGoogleLogin(String token, {String? email}) async {
-    await _persistTokenAndLoadMe(token, email: email);
+  Future<void> completeGoogleLogin(String code) async {
+    if (code.trim().isEmpty) return;
+
+    final Response<Map<String, dynamic>> exchange;
+    try {
+      exchange = await _dio.post<Map<String, dynamic>>(
+        '/api/auth/exchange',
+        data: {'code': code},
+      );
+    } on DioException catch (e) {
+      throw StateError(_dioMessage(e, 'Logowanie przez Google nie powiodło się.'));
+    }
+    final token = exchange.data?['token'] as String?;
+    if (token == null || token.isEmpty) {
+      throw StateError('Serwer nie zwrócił tokenu.');
+    }
+
+    await _persistTokenAndLoadMe(token);
   }
 
   @override

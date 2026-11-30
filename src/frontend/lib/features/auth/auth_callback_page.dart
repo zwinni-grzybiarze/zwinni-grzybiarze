@@ -6,18 +6,16 @@ import 'package:onlyshrooms/features/auth/auth_controller.dart';
 
 /// Landing page for the OAuth redirect (`/auth/callback`).
 ///
-/// GoRouter passes the `token` and `email` query parameters from the callback
-/// URL here. The widget hands them off to [AuthController.completeGoogleLogin]
-/// and then navigates to `/`.
+/// GoRouter passes the one-time `code` query parameter from the callback
+/// URL here. The widget hands it off to [AuthController.completeGoogleLogin],
+/// which exchanges it for a JWT, and then navigates to `/`.
 class AuthCallbackPage extends ConsumerStatefulWidget {
   const AuthCallbackPage({
     super.key,
-    required this.token,
-    this.email,
+    required this.code,
   });
 
-  final String? token;
-  final String? email;
+  final String? code;
 
   @override
   ConsumerState<AuthCallbackPage> createState() => _AuthCallbackPageState();
@@ -33,16 +31,16 @@ class _AuthCallbackPageState extends ConsumerState<AuthCallbackPage> {
   }
 
   Future<void> _handleCallback() async {
-    final token = widget.token;
-    if (token == null || token.trim().isEmpty) {
-      setState(() => _error = 'Brak tokenu w odpowiedzi serwera.');
+    final code = widget.code;
+    if (code == null || code.trim().isEmpty) {
+      setState(() => _error = 'Brak kodu logowania w odpowiedzi serwera.');
       return;
     }
 
     try {
       await ref
           .read(authControllerProvider.notifier)
-          .completeGoogleLogin(token, email: widget.email);
+          .completeGoogleLogin(code);
 
       if (mounted) context.go('/');
     } catch (e) {

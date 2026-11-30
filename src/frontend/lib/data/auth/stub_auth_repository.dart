@@ -67,18 +67,18 @@ class StubAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> completeGoogleLogin(String token, {String? email}) async {
-    if (token.trim().isEmpty) return;
+  Future<void> completeGoogleLogin(String code) async {
+    if (code.trim().isEmpty) return;
 
     final user = _user ??
         Grzybiarz(
           id: 'stub-google-${DateTime.now().microsecondsSinceEpoch}',
           imie: 'Google',
           nazwisko: '',
-          email: email ?? 'google-user@example.com',
+          email: 'google-user@example.com',
         );
 
-    await _saveSession(user, token: token);
+    await _saveSession(user, token: code);
   }
 
   @override

@@ -16,19 +16,19 @@ namespace OS.WebApi.IntegrationTests;
 public class ApiFactory : WebApplicationFactory<Program>
 {
     private const string TestAuthScheme = "Test";
+    private const string TestJwtSecret = "integration-tests-jwt-secret-at-least-32-bytes";
     private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"os-tests-{Guid.NewGuid():N}.db");
-
     public RecordingEmailSender Emails { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={_databasePath}");
-        builder.UseSetting("Jwt:Secret", "integration-test-jwt-secret-key-32b!");
+        builder.UseSetting("Jwt:Secret", TestJwtSecret);
+        builder.UseSetting("Frontend:Url", "http://localhost:8080");
         builder.UseSetting("Authentication:Google:ClientId", "test-google-client-id");
         builder.UseSetting("Authentication:Google:ClientSecret", "test-google-client-secret");
         builder.UseSetting("Frontend:Url", "http://localhost:8080");
-
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IEmailSender>();
@@ -69,7 +69,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         {
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Default", $"Data Source={_databasePath}");
-            builder.UseSetting("Jwt:Secret", "integration-test-jwt-secret-key-32b!");
+            builder.UseSetting("Jwt:Secret", TestJwtSecret);
+            builder.UseSetting("Frontend:Url", "http://localhost:8080");
             builder.UseSetting("Authentication:Google:ClientId", "test-google-client-id");
             builder.UseSetting("Authentication:Google:ClientSecret", "test-google-client-secret");
             builder.UseSetting("Frontend:Url", "http://localhost:8080");

@@ -54,8 +54,8 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  Future<void> completeGoogleLogin(String token, {String? email}) async {
-    await _auth.completeGoogleLogin(token, email: email);
+  Future<void> completeGoogleLogin(String code) async {
+    await _auth.completeGoogleLogin(code);
     notifyListeners();
   }
 

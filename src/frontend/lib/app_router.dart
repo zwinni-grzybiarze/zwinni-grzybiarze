@@ -78,8 +78,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => authTransitionPage(
           state: state,
           child: AuthCallbackPage(
-            token: state.uri.queryParameters['token'],
-            email: state.uri.queryParameters['email'],
+            code: state.uri.queryParameters['code'],
           ),
         ),
       ),

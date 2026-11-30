@@ -31,6 +31,17 @@ public sealed partial class GrzybiarzApiTests
     public void Cleanup() => _client.Dispose();
 
     [TestMethod]
+    public async Task GetByEmailRoute_IsRemoved_ReturnsNotFoundForAnonymousAndAuthenticated()
+    {
+        var anonymous = await _client.GetAsync("/api/grzybiarze/ktos@example.com");
+        using var authClient = _factory.CreateAuthenticatedClient("ktos@example.com");
+        var authenticated = await authClient.GetAsync("/api/grzybiarze/ktos@example.com");
+
+        Assert.AreEqual(HttpStatusCode.NotFound, anonymous.StatusCode);
+        Assert.AreEqual(HttpStatusCode.NotFound, authenticated.StatusCode);
+    }
+
+    [TestMethod]
     public async Task List_Unauthenticated_Returns401()
     {
         var response = await _client.GetAsync("/api/grzybiarze");

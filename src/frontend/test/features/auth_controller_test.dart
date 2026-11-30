@@ -136,7 +136,7 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> completeGoogleLogin(String token, {String? email}) async {}
+  Future<void> completeGoogleLogin(String code) async {}
 
   @override
   Future<void> registerWithEmail({
