@@ -29,6 +29,7 @@ class GrzybobranieDetailPage extends ConsumerStatefulWidget {
 class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
+  final _zadaniaTabKey = GlobalKey<_ZadaniaTabState>();
 
   @override
   void initState() {
@@ -163,14 +164,14 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
               controller: _tabs,
               children: [
                 _OverviewTab(itemId: g.id),
-                _ZadaniaTab(grzybobranieId: g.id),
+                _ZadaniaTab(key: _zadaniaTabKey, grzybobranieId: g.id),
                 _MembersTab(grzybobranieId: g.id),
               ],
             ),
     );
   }
 
-  void _addZadanie(String grzybobranieId) {
+  Future<void> _addZadanie(String grzybobranieId) async {
     final uri = Uri(
       path: '/zadania/new',
       queryParameters: {
@@ -178,7 +179,11 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
         'returnToGrzybobranieId': grzybobranieId,
       },
     );
-    context.push(uri.toString());
+    await context.push(uri.toString());
+    final tabState = _zadaniaTabKey.currentState;
+    if (mounted && _tabs.index == 1 && tabState != null) {
+      await tabState._loadZadania();
+    }
   }
 
   Future<void> _addMember(String grzybobranieId) async {
@@ -347,7 +352,7 @@ class _OverviewTab extends ConsumerWidget {
 }
 
 class _ZadaniaTab extends ConsumerStatefulWidget {
-  const _ZadaniaTab({required this.grzybobranieId});
+  const _ZadaniaTab({super.key, required this.grzybobranieId});
 
   final String grzybobranieId;
 
