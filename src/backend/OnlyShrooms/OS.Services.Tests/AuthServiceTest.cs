@@ -25,7 +25,7 @@ public class AuthServiceTest
             new Claim("http://schemas.microsoft.com/claims/authnmethodsreferences", "Google"),
         ], "Google"));
 
-        var jwt = new AuthService(Options).CreateJwt(principal);
+        var jwt = new AuthService(Options, null!, null!, null!).CreateJwt(principal);
         var token = new JwtSecurityTokenHandler { MapInboundClaims = false }.ReadJwtToken(jwt);
 
         var types = token.Claims.Select(c => c.Type).Where(t => t is not ("iss" or "aud" or "exp")).ToList();

@@ -141,6 +141,16 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
 
     public async Task<Grzybiarz?> GetByIdAsync(
         int id,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await context.Grzybiarze
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                user => user.Id == id && user.EmailConfirmed,
+                cancellationToken);
+        return result is null ? null : GrzybiarzMapper.ToModel(result);
+    }
+
     public async Task<Grzybiarz?> GetByGoogleSubjectAsync(
         string googleSubject,
         CancellationToken cancellationToken = default)
@@ -148,12 +158,6 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
         var result = await context.Grzybiarze
             .AsNoTracking()
             .SingleOrDefaultAsync(
-        CancellationToken cancellationToken = default)
-    {
-        var result = await context.Grzybiarze
-            .AsNoTracking()
-            .SingleOrDefaultAsync(
-                user => user.Id == id && user.EmailConfirmed,
                 user => user.GoogleSubject == googleSubject,
                 cancellationToken);
         return result is null ? null : GrzybiarzMapper.ToModel(result);
@@ -182,23 +186,17 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
                 cancellationToken);
         return result is null ? null : GrzybiarzMapper.ToModel(result);
     }
-    public async Task<Grzybiarz?> UpdateAsync(
-        Grzybiarz grzybiarz,
+
+    public async Task<Grzybiarz?> GetByPasswordResetTokenHashAsync(
+        string tokenHash,
         CancellationToken cancellationToken = default)
     {
-        var entity = await context.Grzybiarze
-            .SingleOrDefaultAsync(user => user.Id == grzybiarz.Id, cancellationToken);
-        if (entity is null)
-        {
-            return null;
-        }
-
-        entity.GoogleSubject = grzybiarz.GoogleSubject;
-        entity.Email = grzybiarz.Email;
-        entity.Imie = grzybiarz.Imie;
-        entity.Nazwisko = grzybiarz.Nazwisko;
-        await context.SaveChangesAsync(cancellationToken);
-        return GrzybiarzMapper.ToModel(entity);
+        var result = await context.Grzybiarze
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                user => user.PasswordResetTokenHash == tokenHash,
+                cancellationToken);
+        return result is null ? null : GrzybiarzMapper.ToModel(result);
     }
 
     private async Task<Grzybiarz?> FindExistingAsync(
@@ -215,16 +213,6 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
         }
 
         return await GetByEmailAsync(grzybiarz.Email, cancellationToken);
-    public async Task<Grzybiarz?> GetByPasswordResetTokenHashAsync(
-        string tokenHash,
-        CancellationToken cancellationToken = default)
-    {
-        var result = await context.Grzybiarze
-            .AsNoTracking()
-            .SingleOrDefaultAsync(
-                user => user.PasswordResetTokenHash == tokenHash,
-                cancellationToken);
-        return result is null ? null : GrzybiarzMapper.ToModel(result);
     }
 
     private static bool IsUniqueConstraintViolation(DbUpdateException exception)

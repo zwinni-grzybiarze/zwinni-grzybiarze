@@ -13,18 +13,15 @@ internal sealed class GrzybiarzService(IGrzybiarzRepository repository) : IGrzyb
     {
         var email = userIdentity.FindFirst(ClaimTypes.Email)?.Value?.Trim().ToLowerInvariant() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(email))
-            throw new ArgumentException("Valid email is required", nameof(userIdentity));
+            throw new ValidationFailedException("Email is required.");
+
         var subject = userIdentity.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrWhiteSpace(subject))
-        {
             throw new ValidationFailedException("Google subject is required.");
-        }
 
-        var emailVerified = userIdentity.FindFirst("email_verified")?.Value;
+        var emailVerified = userIdentity.FindFirst(EmailVerifiedClaimType)?.Value;
         if (!string.Equals(emailVerified, "true", StringComparison.OrdinalIgnoreCase))
-        var email = userIdentity.FindFirst(ClaimTypes.Email)?.Value;
-        if (string.IsNullOrWhiteSpace(email))
-            throw new UnauthorizedAccessException("Adres e-mail konta Google nie jest zweryfikowany.");
+            throw new ValidationFailedException("Email address is not verified.");
 
         var imie = TruncateName(userIdentity.FindFirst(ClaimTypes.GivenName)?.Value?.Trim(), Grzybiarz.MAX_NAME_LENGTH);
         var nazwisko = TruncateName(userIdentity.FindFirst(ClaimTypes.Surname)?.Value?.Trim(), Grzybiarz.MAX_NAME_LENGTH);
@@ -33,18 +30,21 @@ internal sealed class GrzybiarzService(IGrzybiarzRepository repository) : IGrzyb
         if (string.IsNullOrWhiteSpace(nazwisko))
             nazwisko = "User";
 
+        var bySubject = await repository.GetByGoogleSubjectAsync(subject, cancellationToken);
+        if (bySubject is not null)
+            return await UpdateIfChangedAsync(bySubject, email, imie, nazwisko, cancellationToken);
+
         var existing = await repository.GetByEmailAsync(email, cancellationToken);
         if (existing is not null)
         {
-            if (!existing.EmailConfirmed)
-            throw new ValidationFailedException("Email is required.");
-        }
+            if (!string.IsNullOrWhiteSpace(existing.GoogleSubject))
+                throw new ValidationFailedException("Email is already linked to a different Google account.");
 
-        var emailVerified = userIdentity.FindFirst(EmailVerifiedClaimType)?.Value;
-        if (!string.Equals(emailVerified, "true", StringComparison.OrdinalIgnoreCase))
+            existing.GoogleSubject = subject;
+
+            if (!existing.EmailConfirmed)
             {
                 // Unconfirmed registration may be a squat: Google verified mailbox ownership,
-            throw new ValidationFailedException("Email address is not verified.");
                 // so drop the unconfirmed password and claim the profile.
                 existing.EmailConfirmed = true;
                 existing.EmailConfirmationTokenHash = null;
@@ -59,57 +59,17 @@ internal sealed class GrzybiarzService(IGrzybiarzRepository repository) : IGrzyb
 
             // Already-confirmed owner: preserve their password and custom profile name;
             // only clean up any leftover confirmation token or fill missing default names.
-            var dirty = false;
             if (existing.EmailConfirmationTokenHash is not null || existing.EmailConfirmationTokenExpiresUtc is not null)
             {
                 existing.EmailConfirmationTokenHash = null;
                 existing.EmailConfirmationTokenExpiresUtc = null;
-                dirty = true;
             }
             if (string.IsNullOrWhiteSpace(existing.Imie) || (existing.Imie == "Google" && imie != "Google"))
-            {
                 existing.Imie = imie;
-                dirty = true;
-            }
             if (string.IsNullOrWhiteSpace(existing.Nazwisko) || (existing.Nazwisko == "User" && nazwisko != "User"))
-            {
                 existing.Nazwisko = nazwisko;
-                dirty = true;
-            }
 
-            return dirty
-                ? await repository.UpdateAsync(existing, cancellationToken)
-                : existing;
-        }
-
-        var grzybiarz = new Grzybiarz
-        {
-            Email = email,
-            Imie = imie,
-            Nazwisko = nazwisko,
-            EmailConfirmed = true,
-        };
-
-
-        var imie = userIdentity.FindFirst(ClaimTypes.GivenName)?.Value ?? string.Empty;
-        var nazwisko = userIdentity.FindFirst(ClaimTypes.Surname)?.Value ?? string.Empty;
-
-        var bySubject = await repository.GetByGoogleSubjectAsync(subject, cancellationToken);
-        if (bySubject is not null)
-        {
-            return await UpdateIfChangedAsync(bySubject, email, imie, nazwisko, cancellationToken);
-        }
-
-        var byEmail = await repository.GetByEmailAsync(email, cancellationToken);
-        if (byEmail is not null)
-        {
-            if (!string.IsNullOrWhiteSpace(byEmail.GoogleSubject))
-            {
-                throw new ValidationFailedException("Email is already linked to a different Google account.");
-            }
-
-            byEmail.GoogleSubject = subject;
-            return await UpdateIfChangedAsync(byEmail, email, imie, nazwisko, cancellationToken, force: true);
+            return await repository.UpdateAsync(existing, cancellationToken);
         }
 
         return await repository.AddAsync(
@@ -119,6 +79,7 @@ internal sealed class GrzybiarzService(IGrzybiarzRepository repository) : IGrzyb
                 Email = email,
                 Imie = imie,
                 Nazwisko = nazwisko,
+                EmailConfirmed = true,
             },
             cancellationToken);
     }
@@ -142,10 +103,9 @@ internal sealed class GrzybiarzService(IGrzybiarzRepository repository) : IGrzyb
         string email,
         string imie,
         string nazwisko,
-        CancellationToken cancellationToken,
-        bool force = false)
+        CancellationToken cancellationToken)
     {
-        var changed = force;
+        var changed = false;
 
         if (!string.Equals(existing.Email, email, StringComparison.Ordinal))
         {
@@ -165,11 +125,8 @@ internal sealed class GrzybiarzService(IGrzybiarzRepository repository) : IGrzyb
             changed = true;
         }
 
-        if (!changed)
-        {
-            return existing;
-        }
-
-        return await repository.UpdateAsync(existing, cancellationToken) ?? existing;
+        return changed
+            ? await repository.UpdateAsync(existing, cancellationToken)
+            : existing;
     }
 }

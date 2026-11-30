@@ -159,10 +159,9 @@ public class GrzybiarzRepositoryTests
     }
 
     [TestMethod]
-    public async Task UpdateAsync_UnknownId_ReturnsNull()
+    public async Task UpdateAsync_UnknownId_Throws()
     {
-        var result = await _repository.UpdateAsync(new Grzybiarz { Id = 999, Email = "x@com.com" });
-
-        Assert.IsNull(result);
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => _repository.UpdateAsync(new Grzybiarz { Id = 999, Email = "x@com.com" }));
     }
 }

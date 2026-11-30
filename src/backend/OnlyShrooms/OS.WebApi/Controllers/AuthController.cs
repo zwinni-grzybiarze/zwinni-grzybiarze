@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -6,7 +7,6 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 using OS.Interfaces.Services;
 using OS.Model;
-using OS.WebApiDto;
 using OS.WebApi.Infrastructure;
 using OS.WebApiDto;
 
@@ -50,13 +50,7 @@ public class AuthController(
         {
             grzybiarz = await grzybiarzService.AddAsync(userIdentity);
         }
-        catch (UnauthorizedAccessException)
-        {
-        try
-        {
-            await grzybiarzService.AddAsync(userIdentity);
-        }
-        catch (ValidationFailedException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or ValidationFailedException)
         {
             await HttpContext.SignOutAsync(GoogleCookie.Scheme);
             return Unauthorized();
@@ -65,7 +59,6 @@ public class AuthController(
         var jwt = authService.CreateJwt(grzybiarz);
         var code = authCodeStore.Store(jwt);
         await HttpContext.SignOutAsync(GoogleCookie.Scheme);
-        var callbackUrl = $"{frontendUrl.TrimEnd('/')}/#/auth/callback?token={WebUtility.UrlEncode(jwt)}&email={WebUtility.UrlEncode(grzybiarz.Email)}";
 
         // The Flutter app uses hash routing, so the query must live inside the fragment.
         var callbackRoute = QueryHelpers.AddQueryString("/auth/callback", "code", code);
@@ -81,13 +74,6 @@ public class AuthController(
         CancellationToken cancellationToken)
     {
         await authService.RegisterAsync(
-    [HttpPost("exchange")]
-    public ActionResult<TokenResponse> Exchange([FromBody] ExchangeCodeRequest request)
-    {
-        var token = authCodeStore.Consume(request.Code);
-        return token is null
-            ? Unauthorized()
-            : Ok(new TokenResponse { Token = token });
             request.Email,
             request.Password,
             request.Imie,
@@ -96,8 +82,19 @@ public class AuthController(
         return StatusCode(StatusCodes.Status201Created, new { message = "Sprawdź skrzynkę e-mail, aby potwierdzić konto." });
     }
 
+    [AllowAnonymous]
+    [EnableRateLimiting("auth-login")]
+    [HttpPost("exchange")]
+    public ActionResult<TokenResponse> Exchange([FromBody] ExchangeCodeRequest request)
+    {
+        var token = authCodeStore.Consume(request.Code);
+        return token is null
+            ? Unauthorized()
+            : Ok(new TokenResponse { Token = token });
+    }
+
     /// <summary>
-    /// Safe GET landing for email links: redirects to the SPA without mutating state
+    /// Safe GET
     /// so link prefetchers / security scanners cannot consume or auto-confirm tokens.
     /// </summary>
     [AllowAnonymous]
@@ -105,9 +102,7 @@ public class AuthController(
     [HttpGet("confirm-email")]
     public IActionResult ConfirmEmailRedirect([FromQuery] string? token)
     {
-        var frontendUrl = configuration["Frontend:Url"]
-                          ?? throw new InvalidOperationException("Frontend:Url is not configured.");
-        frontendUrl = frontendUrl.TrimEnd('/');
+        var frontendUrl = frontendOptions.Url.TrimEnd('/');
 
         if (string.IsNullOrWhiteSpace(token))
             return Redirect($"{frontendUrl}/#/auth/confirmed?error=1");

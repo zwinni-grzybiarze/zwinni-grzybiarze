@@ -32,19 +32,29 @@ public sealed partial class GrzybiarzApiTests
 
     [TestMethod]
     public async Task GetByEmailRoute_IsRemoved_ReturnsNotFoundForAnonymousAndAuthenticated()
+    {
+        var anonymous = await _client.GetAsync("/api/grzybiarze/ktos@example.com");
+        using var authClient = _factory.CreateAuthenticatedClient("ktos@example.com");
+        var authenticated = await authClient.GetAsync("/api/grzybiarze/ktos@example.com");
+
+        Assert.AreEqual(HttpStatusCode.NotFound, anonymous.StatusCode);
+        Assert.AreEqual(HttpStatusCode.NotFound, authenticated.StatusCode);
+    }
+
+    [TestMethod]
     public async Task List_Unauthenticated_Returns401()
     {
         var response = await _client.GetAsync("/api/grzybiarze");
         Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
-        var anonymous = await _client.GetAsync("/api/grzybiarze/ktos@example.com");
-        using var authClient = _factory.CreateAuthenticatedClient("ktos@example.com");
-        var authenticated = await authClient.GetAsync("/api/grzybiarze/ktos@example.com");
+    }
+
+    [TestMethod]
     public async Task GetById_Unauthenticated_Returns401()
+    {
         var response = await _client.GetAsync("/api/grzybiarze/1");
         Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.AreEqual(HttpStatusCode.NotFound, anonymous.StatusCode);
-        Assert.AreEqual(HttpStatusCode.NotFound, authenticated.StatusCode);
     }
+
     [TestMethod]
     public async Task GetMe_Unauthenticated_Returns401()
     {

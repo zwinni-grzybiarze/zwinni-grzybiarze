@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -18,12 +18,6 @@ namespace OS.Repository.Migrations
                 nullable: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_Grzybiarze_Email",
-                table: "Grzybiarze",
-                column: "Email",
-                unique: true);
-
-            migrationBuilder.CreateIndex(
                 name: "IX_Grzybiarze_GoogleSubject",
                 table: "Grzybiarze",
                 column: "GoogleSubject",
@@ -33,10 +27,6 @@ namespace OS.Repository.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_Grzybiarze_Email",
-                table: "Grzybiarze");
-
             migrationBuilder.DropIndex(
                 name: "IX_Grzybiarze_GoogleSubject",
                 table: "Grzybiarze");

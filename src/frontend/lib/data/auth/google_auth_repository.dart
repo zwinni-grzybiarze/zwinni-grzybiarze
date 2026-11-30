@@ -9,13 +9,13 @@ import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Backend-driven auth: Google OAuth + email/password.
-///   3. The backend mints a JWT, keeps it server-side under a one-time code
+///   1. [signInWithGoogle] navigates the browser to `/api/auth/google/login`.
+///   2. The backend mints a JWT, keeps it server-side under a one-time code
 ///      (valid for 60 seconds, single use) and redirects the browser to
 ///      `{frontendUrl}/#/auth/callback?code=<code>`.
-///      [completeGoogleLogin] with the received code.
-///   5. [completeGoogleLogin] exchanges the code for the JWT via
-///      `POST /api/auth/exchange`.
-///   6. The JWT is stored in [FlutterSecureStorage] under key `jwt` so that
+///   3. The callback page calls [completeGoogleLogin] with the received code,
+///      which exchanges it for the JWT via `POST /api/auth/exchange`.
+///   4. The JWT is stored in [FlutterSecureStorage] under key `jwt`.
 class GoogleAuthRepository implements AuthRepository {
   GoogleAuthRepository(this._dio);
 
@@ -71,9 +71,25 @@ class GoogleAuthRepository implements AuthRepository {
 
   @override
   Future<void> completeGoogleLogin(String code) async {
-    await _persistTokenAndLoadMe(token, email: email);
     if (code.trim().isEmpty) return;
+
+    final Response<Map<String, dynamic>> exchange;
+    try {
+      exchange = await _dio.post<Map<String, dynamic>>(
+        '/api/auth/exchange',
+        data: {'code': code},
+      );
+    } on DioException catch (e) {
+      throw StateError(_dioMessage(e, 'Logowanie przez Google nie powiodło się.'));
+    }
+    final token = exchange.data?['token'] as String?;
+    if (token == null || token.isEmpty) {
+      throw StateError('Serwer nie zwrócił tokenu.');
+    }
+
+    await _persistTokenAndLoadMe(token);
   }
+
   @override
   Future<void> registerWithEmail({
     required String email,
@@ -102,9 +118,6 @@ class GoogleAuthRepository implements AuthRepository {
       await _dio.post<Map<String, dynamic>>(
         '/api/auth/confirm-email',
         data: {'token': token},
-    final exchange = await _dio.post<Map<String, dynamic>>(
-      '/api/auth/exchange',
-      data: {'code': code},
       );
     } on DioException catch (e) {
       throw StateError(
@@ -112,12 +125,6 @@ class GoogleAuthRepository implements AuthRepository {
       );
     }
   }
-    final token = exchange.data?['token'] as String?;
-    if (token == null || token.isEmpty) {
-      throw StateError('Serwer nie zwrócił tokenu.');
-    }
-
-    await _storage.write(key: _jwtKey, value: token);
 
   @override
   Future<void> loginWithEmail({
@@ -140,8 +147,6 @@ class GoogleAuthRepository implements AuthRepository {
       await _persistTokenAndLoadMe(token, email: data?['email'] as String?);
     } on DioException catch (e) {
       throw StateError(_dioMessage(e, 'Logowanie nie powiodło się.'));
-      await _storage.delete(key: _jwtKey);
-      rethrow;
     }
   }
 

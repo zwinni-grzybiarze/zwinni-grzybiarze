@@ -10,8 +10,8 @@ public class Grzybiarz
     private string _nazwisko = string.Empty;
 
     public int Id { get; set; }
-    public string Email
     public string? GoogleSubject { get; set; }
+    public string Email
     {
         get => _email;
         set

@@ -195,6 +195,7 @@ public sealed partial class EmailAuthApiTests
             [
                 new Claim(ClaimTypes.Email, email),
                 new Claim("email_verified", "true"),
+                new Claim(ClaimTypes.NameIdentifier, $"sub-{Guid.NewGuid():N}"),
                 new Claim(ClaimTypes.GivenName, "Google"),
                 new Claim(ClaimTypes.Surname, "Victim"),
             ],
@@ -233,6 +234,7 @@ public sealed partial class EmailAuthApiTests
             [
                 new Claim(ClaimTypes.Email, email),
                 new Claim("email_verified", "true"),
+                new Claim(ClaimTypes.NameIdentifier, $"sub-{Guid.NewGuid():N}"),
                 new Claim(ClaimTypes.GivenName, "GoogleName"),
                 new Claim(ClaimTypes.Surname, "GoogleSurname"),
             ],
@@ -293,6 +295,7 @@ public sealed partial class EmailAuthApiTests
             [
                 new Claim(ClaimTypes.Email, googleEmail),
                 new Claim("email_verified", "true"),
+                new Claim(ClaimTypes.NameIdentifier, $"sub-{Guid.NewGuid():N}"),
                 new Claim(ClaimTypes.GivenName, "Gosia"),
                 new Claim(ClaimTypes.Surname, "Chmura"),
             ], "Google")));
