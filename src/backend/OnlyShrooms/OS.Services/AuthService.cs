@@ -16,8 +16,6 @@ public class AuthService(
     IEmailSender emailSender,
     IAuthEmailLinks authEmailLinks) : IAuthService
 {
-    private const int MaxEmailLength = 200;
-    private const int MaxNameLength = 100;
     private static readonly TimeSpan ConfirmTokenLifetime = TimeSpan.FromHours(24);
     private static readonly TimeSpan ResetTokenLifetime = TimeSpan.FromHours(1);
 
@@ -248,12 +246,8 @@ public class AuthService(
         PasswordRules.EnsureValid(password);
         if (string.IsNullOrWhiteSpace(imie))
             throw new ValidationFailedException("Imię jest wymagane.");
-        if (imie.Length > MaxNameLength)
-            throw new ValidationFailedException($"Imię może mieć maksymalnie {MaxNameLength} znaków.");
         if (string.IsNullOrWhiteSpace(nazwisko))
             throw new ValidationFailedException("Nazwisko jest wymagane.");
-        if (nazwisko.Length > MaxNameLength)
-            throw new ValidationFailedException($"Nazwisko może mieć maksymalnie {MaxNameLength} znaków.");
     }
 
     private static string NormalizeEmail(string email) =>
@@ -262,7 +256,6 @@ public class AuthService(
     private static bool IsValidEmail(string email)
     {
         if (string.IsNullOrWhiteSpace(email)
-            || email.Length > MaxEmailLength
             || email.Contains(',')
             || email.Contains(';')
             || email.Contains(' ')

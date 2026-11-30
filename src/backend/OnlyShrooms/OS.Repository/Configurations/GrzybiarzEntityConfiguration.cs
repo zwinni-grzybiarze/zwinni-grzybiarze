@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using OS.Entities;
+using OS.Model;
 
 namespace OS.Repository.Configurations;
 
@@ -12,10 +13,10 @@ public class GrzybiarzEntityConfiguration : IEntityTypeConfiguration<GrzybiarzEn
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.Id).ValueGeneratedOnAdd();
-        builder.Property(e => e.Email).HasMaxLength(200).IsRequired();
+        builder.Property(e => e.Email).HasMaxLength(Grzybiarz.MAX_EMAIL_LENGTH).IsRequired();
         builder.HasIndex(e => e.Email).IsUnique();
-        builder.Property(e => e.Imie).IsRequired().HasMaxLength(100);
-        builder.Property(e => e.Nazwisko).IsRequired().HasMaxLength(100);
+        builder.Property(e => e.Imie).IsRequired().HasMaxLength(Grzybiarz.MAX_NAME_LENGTH);
+        builder.Property(e => e.Nazwisko).IsRequired().HasMaxLength(Grzybiarz.MAX_NAME_LENGTH);
 
         builder.Property(e => e.PasswordHash).HasMaxLength(500);
         builder.Property(e => e.EmailConfirmed).IsRequired();

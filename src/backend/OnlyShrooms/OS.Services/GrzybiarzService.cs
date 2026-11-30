@@ -7,21 +7,18 @@ namespace OS.Services;
 
 internal sealed class GrzybiarzService(IGrzybiarzRepository repository) : IGrzybiarzService
 {
-    private const int MaxEmailLength = 200;
-    private const int MaxNameLength = 100;
-
     public async Task<Grzybiarz> AddAsync(ClaimsPrincipal userIdentity, CancellationToken cancellationToken = default)
     {
         var email = userIdentity.FindFirst(ClaimTypes.Email)?.Value?.Trim().ToLowerInvariant() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(email) || email.Length > MaxEmailLength)
+        if (string.IsNullOrWhiteSpace(email))
             throw new ArgumentException("Valid email is required", nameof(userIdentity));
 
         var emailVerified = userIdentity.FindFirst("email_verified")?.Value;
         if (!string.Equals(emailVerified, "true", StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException("Adres e-mail konta Google nie jest zweryfikowany.");
 
-        var imie = TruncateName(userIdentity.FindFirst(ClaimTypes.GivenName)?.Value?.Trim(), MaxNameLength);
-        var nazwisko = TruncateName(userIdentity.FindFirst(ClaimTypes.Surname)?.Value?.Trim(), MaxNameLength);
+        var imie = TruncateName(userIdentity.FindFirst(ClaimTypes.GivenName)?.Value?.Trim(), Grzybiarz.MAX_NAME_LENGTH);
+        var nazwisko = TruncateName(userIdentity.FindFirst(ClaimTypes.Surname)?.Value?.Trim(), Grzybiarz.MAX_NAME_LENGTH);
         if (string.IsNullOrWhiteSpace(imie))
             imie = "Google";
         if (string.IsNullOrWhiteSpace(nazwisko))
