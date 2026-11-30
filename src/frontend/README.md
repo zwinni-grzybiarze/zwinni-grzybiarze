@@ -11,7 +11,7 @@ Brand name: **OnlyShrooms**. Package: `onlyshrooms`.
 | Routing | `go_router` |
 | State / DI | `flutter_riverpod` |
 | HTTP | `dio` (HTTP repos only) |
-| Session stub | `shared_preferences` |
+| Session | JWT in `flutter_secure_storage` |
 | Layout | responsive breakpoints in `lib/core/responsive.dart` |
 
 ## Run (Chrome)
@@ -23,13 +23,15 @@ flutter pub get
 flutter run -d chrome --dart-define=USE_MOCK_DATA=true
 ```
 
-Real API:
+Real API (backend on `http://localhost:8080`, see the [root README](../../README.md) for the three ways to run the app and the Google login setup):
 
 ```bash
-flutter run -d chrome \
+flutter run -d web-server --web-port 5173 \
   --dart-define=USE_MOCK_DATA=false \
-  --dart-define=API_BASE=http://localhost:5000
+  --dart-define=API_BASE=http://localhost:8080
 ```
+
+Google login redirects back to the backend's `Frontend:Url`, so start the backend with the `Backend only (Flutter dev)` profile (`Frontend__Url=http://localhost:5173`).
 
 VS Code: launch configs live in the repo [`.vscode/launch.json`](../../.vscode/launch.json) (`cwd`: `src/frontend`).
 
@@ -37,7 +39,7 @@ VS Code: launch configs live in the repo [`.vscode/launch.json`](../../.vscode/l
 
 | Define | Default | Meaning |
 |--------|---------|---------|
-| `USE_MOCK_DATA` | `true` | Mock repos vs Dio → REST |
+| `USE_MOCK_DATA` | `false` | Mock repos vs Dio → REST |
 | `API_BASE` | `http://localhost:8080` | Backend origin |
 | `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` | `admin` / `admin` | Placeholder Basic Auth|
 
@@ -73,7 +75,7 @@ From the repo root:
 1. Find this machine’s LAN IP (`ip a` / `ipconfig`).
 2. On the phone open `http://<lan-ip>:8080`.
 
-Note: Android Chrome PWA install usually needs HTTPS; for a quick LAN smoke-test HTTP is enough. Desktop: `docker compose up` or `./run-local.sh` → `http://localhost:8080`.
+Desktop: `docker compose up --build` → `http://localhost:8080`.
 
 ## Project layout
 
@@ -83,7 +85,7 @@ lib/
   core/           # config, dio client, Spring-like Page DTO, responsive
   domain/         # Grzybobranie (flexible fields), Zadanie, Grzybiarz, status
   data/
-    auth/         # AuthRepository + StubAuthRepository (instant Google)
+    auth/         # AuthRepository + GoogleAuthRepository (backend-driven Google OAuth); StubAuthRepository is test-only
     grzybobranie/ # interface + Mock* + Http*
   features/
     auth/         # login
@@ -93,6 +95,8 @@ lib/
 ## Routes
 
 Full table (shell tabs, auth, overlays, query params): [`doc/app-shape.md`](doc/app-shape.md#routing).
+| `/login` | Google login |
+| `/auth/callback` | Completes the Google login (exchanges the one-time `code` for a JWT) |
 
 Unauthenticated users are redirected to `/login` (`go_router` + auth `refreshListenable`).
 
@@ -100,7 +104,7 @@ Unauthenticated users are redirected to `/login` (`go_router` + auth `refreshLis
 
 - Lab mapping: Projekt → **Grzybobranie**, Student → **Grzybiarz**, Zadanie → **Zadanie**.
 - `Grzybobranie` is intentionally **flexible** (`id` + `nazwa` + `fields` map) until the C# contract is frozen. UI uses provisional keys from issue #43: `opis`, `lokalizacja`, `status`, `dataOd`, `dataDo`.
-- Status strings: `PLANOWANE` \| `ODROCZONE` \| `W_TOKU` \| `ZAKONCZONE`.
+`PLANOWANE` \| `ODROCZONE` \| `W_TOKU` \| `ZAKONCZONE` \| `ZARCHIWIZOWANE`.
 - List responses expect a Spring-style page envelope (`content`, `totalElements`, `totalPages`, `number`, `size`).
 
 ### Provisional API
@@ -116,8 +120,14 @@ GET/POST/DELETE   /api/grzybobrania/{id}/czlonkowie[/{grzybiarzId}]
 
 ## Auth
 
-- `/login` Google buttons call **`StubAuthRepository`** - no Google SDK, instant fake session.
-- Real Google OAuth + tokens are **next sprint** (issues #8 / #39); keep implementing behind `AuthRepository`.
+Login uses **`GoogleAuthRepository`** (`lib/data/auth/google_auth_repository.dart`), a backend-driven Google OAuth flow with no Google SDK in the app:
+
+1. `/login` sends the current tab to `GET {API_BASE}/api/auth/google/login`.
+2. The backend runs the Google consent flow and redirects to `{Frontend:Url}/#/auth/callback?code=<code>`.
+3. `/auth/callback` exchanges the one-time code (valid 60 seconds, single use) via `POST /api/auth/exchange` for a JWT.
+4. The JWT is stored in `flutter_secure_storage` (key `jwt`) and sent as a Bearer header by the Dio client. The session is restored from it via `GET /api/grzybiarze/me`.
+
+`StubAuthRepository` is no longer wired into the app; it is kept only for its unit test.
 
 ## App shape (design, routing, conventions)
 
