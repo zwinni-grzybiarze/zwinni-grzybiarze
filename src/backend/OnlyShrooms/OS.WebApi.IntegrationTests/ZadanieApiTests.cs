@@ -13,6 +13,7 @@ public sealed class ZadanieApiTests
     private static ApiFactory _factory = null!;
     private ApiFactory.AuthenticatedApiFactory _authenticatedFactory = null!;
     private HttpClient _client = null!;
+    private int _defaultCreatorId;
 
     [ClassInitialize]
     public static void ClassInitialize(TestContext _) => _factory = new ApiFactory();
@@ -21,10 +22,13 @@ public sealed class ZadanieApiTests
     public static void ClassCleanup() => _factory.Dispose();
 
     [TestInitialize]
-    public void Initialize()
+    public async Task Initialize()
     {
-        _authenticatedFactory = _factory.CreateAuthenticatedFactory();
+        _authenticatedFactory = _factory.CreateAuthenticatedFactory("default@example.test");
         _client = _authenticatedFactory.CreateClient();
+        _defaultCreatorId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            "default@example.test");
     }
 
     [TestCleanup]
@@ -106,6 +110,29 @@ public sealed class ZadanieApiTests
         Assert.EndsWith($"/api/zadania/{id}", response.Headers.Location!.ToString());
         Assert.AreEqual("Podgrzybki", body.GetProperty("nazwa").GetString());
         Assert.AreEqual("Otwarte", body.GetProperty("status").GetString());
+        Assert.AreEqual(_defaultCreatorId, body.GetProperty("createdById").GetInt32());
+    }
+
+    [TestMethod]
+    public async Task Post_WithoutEmailClaim_ReturnsForbidden()
+    {
+        using var factory = _factory.CreateAuthenticatedFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/zadania", ValidRequest());
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Post_WithEmailWithoutRegisteredProfile_ReturnsForbidden()
+    {
+        using var factory = _factory.CreateAuthenticatedFactory("unknown@example.test");
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/zadania", ValidRequest());
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [TestMethod]
@@ -450,6 +477,70 @@ public sealed class ZadanieApiTests
 
         Assert.AreEqual(JsonValueKind.Array, list.ValueKind);
         Assert.IsTrue(list.EnumerateArray().Any(i => i.GetProperty("zadanieId").GetInt32() == id));
+    }
+
+    [TestMethod]
+    public async Task Get_FiltersByCreatorAndAssigneeFromAuthenticatedUser()
+    {
+        var otherUserId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            "other-task-user@example.test");
+        await using var scope = _authenticatedFactory.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IZadanieRepository>();
+
+        await repository.AddAsync(new Zadanie
+        {
+            Nazwa = "Utworzone przeze mnie",
+            CreatedById = _defaultCreatorId,
+            Status = ZadanieStatus.Otwarte,
+        });
+        await repository.AddAsync(new Zadanie
+        {
+            Nazwa = "Przypisane do mnie",
+            CreatedById = otherUserId,
+            AssignedToId = _defaultCreatorId,
+            Status = ZadanieStatus.Otwarte,
+        });
+        await repository.AddAsync(new Zadanie
+        {
+            Nazwa = "Cudze zadanie",
+            CreatedById = otherUserId,
+            AssignedToId = otherUserId,
+            Status = ZadanieStatus.Otwarte,
+        });
+
+        var assignedOnly = await _client.GetFromJsonAsync<JsonElement>(
+            "/api/zadania?assignedToMe=true&createdByMe=false");
+        var createdOnly = await _client.GetFromJsonAsync<JsonElement>(
+            "/api/zadania?assignedToMe=false&createdByMe=true");
+        var both = await _client.GetFromJsonAsync<JsonElement>("/api/zadania");
+
+        CollectionAssert.AreEqual(
+            new[] { "Przypisane do mnie" },
+            assignedOnly.EnumerateArray()
+                .Select(task => task.GetProperty("nazwa").GetString())
+                .ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "Utworzone przeze mnie" },
+            createdOnly.EnumerateArray()
+                .Select(task => task.GetProperty("nazwa").GetString())
+                .ToArray());
+        CollectionAssert.AreEquivalent(
+            new[] { "Utworzone przeze mnie", "Przypisane do mnie" },
+            both.EnumerateArray()
+                .Select(task => task.GetProperty("nazwa").GetString())
+                .ToArray());
+    }
+
+    [TestMethod]
+    public async Task Get_WithEmailWithoutRegisteredProfile_ReturnsForbidden()
+    {
+        using var factory = _factory.CreateAuthenticatedFactory("unknown-get@example.test");
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/zadania");
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [TestMethod]

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,8 @@ import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 import 'package:onlyshrooms/domain/status_zadania.dart';
+import 'package:onlyshrooms/features/auth/auth_controller.dart';
+import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
 class ZadaniaListPage extends ConsumerStatefulWidget {
@@ -19,29 +23,30 @@ class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
   static const _searchButtonWidth = 96.0;
 
   final _searchCtrl = TextEditingController();
+  final Map<String, String> _userNames = {};
+  Object? _userNamesError;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(zadaniaControllerProvider.notifier).loadList();
+      final auth = ref.read(authControllerProvider);
+      if (auth.ready && auth.user != null) {
+        unawaited(_loadUserNames());
+      }
     });
   }
 
   @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  void _runSearch() {
-    ref
-        .read(zadaniaControllerProvider.notifier)
-        .loadList(page: 0, nazwa: _searchCtrl.text);
-  }
-
-  @override
   Widget build(BuildContext context) {
+    ref.listen(authControllerProvider, (previous, next) {
+      if (next.ready &&
+          (previous?.ready != true || previous?.user?.id != next.user?.id)) {
+        unawaited(_loadUserNames());
+      }
+    });
+
     final ctrl = ref.watch(zadaniaControllerProvider);
     final page = ctrl.page;
     final compact = context.isCompact;
@@ -157,6 +162,8 @@ class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
                             child: _ZadanieTile(
                               item: page.content[i],
                               compact: compact,
+                              userNames: _userNames,
+                              userNamesError: _userNamesError,
                             ),
                           ),
                         );
@@ -218,6 +225,39 @@ class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
       ),
     );
   }
+
+  Future<void> _loadUserNames() async {
+    final auth = ref.read(authControllerProvider);
+    if (!auth.ready || auth.user == null) return;
+
+    try {
+      final users = await ref.read(grzybiarzRepositoryProvider).list();
+      if (!mounted) return;
+      setState(() {
+        _userNames
+          ..clear()
+          ..addEntries(
+            users.map((user) => MapEntry(user.id, user.displayName)),
+          );
+        _userNamesError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _userNamesError = error);
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _runSearch() {
+    ref
+        .read(zadaniaControllerProvider.notifier)
+        .loadList(page: 0, nazwa: _searchCtrl.text);
+  }
 }
 
 class _TaskFiltersMenu extends ConsumerWidget {
@@ -260,10 +300,25 @@ class _TaskFiltersMenu extends ConsumerWidget {
 }
 
 class _ZadanieTile extends StatelessWidget {
-  const _ZadanieTile({required this.item, required this.compact});
+  const _ZadanieTile({
+    required this.item,
+    required this.compact,
+    required this.userNames,
+    required this.userNamesError,
+  });
 
   final Zadanie item;
   final bool compact;
+  final Map<String, String> userNames;
+  final Object? userNamesError;
+
+  String _userLabel(String id) {
+    final displayName = userNames[id];
+    if (displayName != null) return displayName;
+    return userNamesError == null
+        ? 'id: $id'
+        : 'id: $id (nie udało się wczytać nazwy)';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -287,12 +342,12 @@ class _ZadanieTile extends StatelessWidget {
             if (item.opis != null) Text(item.opis!),
             if (item.createdById != null)
               Text(
-                'Utworzył: ${item.createdById}',
+                'Utworzył: ${_userLabel(item.createdById!)}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             if (item.assignedToId != null)
               Text(
-                'Przydzielone do: ${item.assignedToId}',
+                'Przydzielone do: ${_userLabel(item.assignedToId!)}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
           ],

@@ -72,6 +72,48 @@ public sealed class ZadanieRepositoryTests
     }
 
     [TestMethod]
+    public async Task GetFilteredAsync_ReturnsTasksCreatedOrAssignedToUser()
+    {
+        var currentUser = new GrzybiarzEntity
+        {
+            Email = "current@example.test",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        };
+        var otherUser = new GrzybiarzEntity
+        {
+            Email = "other@example.test",
+            Imie = "Jan",
+            Nazwisko = "Las",
+        };
+        _context.Grzybiarze.AddRange(currentUser, otherUser);
+        await _context.SaveChangesAsync();
+
+        var createdByCurrentUser = Create("Created by me");
+        createdByCurrentUser.CreatedById = currentUser.Id;
+        await _repository.AddAsync(createdByCurrentUser);
+
+        var assignedToCurrentUser = Create("Assigned to me");
+        assignedToCurrentUser.CreatedById = otherUser.Id;
+        assignedToCurrentUser.AssignedToId = currentUser.Id;
+        await _repository.AddAsync(assignedToCurrentUser);
+
+        var unrelated = Create("Unrelated");
+        unrelated.CreatedById = otherUser.Id;
+        unrelated.AssignedToId = otherUser.Id;
+        await _repository.AddAsync(unrelated);
+
+        var filtered = await _repository.GetFilteredAsync(
+            currentUser.Id,
+            assignedToMe: true,
+            createdByMe: true);
+
+        CollectionAssert.AreEquivalent(
+            new[] { "Created by me", "Assigned to me" },
+            filtered.Select(task => task.Nazwa).ToArray());
+    }
+
+    [TestMethod]
     public async Task UpdateAsync_ChangesFieldsAndKeepsId()
     {
         var added = await _repository.AddAsync(Create());

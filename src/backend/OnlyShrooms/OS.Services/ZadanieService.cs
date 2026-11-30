@@ -12,6 +12,13 @@ internal sealed class ZadanieService(
     public Task<IReadOnlyList<Zadanie>> GetAllAsync(CancellationToken cancellationToken = default)
         => repository.GetAllAsync(cancellationToken);
 
+    public Task<IReadOnlyList<Zadanie>> GetFilteredAsync(
+        int userId,
+        bool assignedToMe,
+        bool createdByMe,
+        CancellationToken cancellationToken = default)
+        => repository.GetFilteredAsync(userId, assignedToMe, createdByMe, cancellationToken);
+
     public Task<Zadanie?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         => repository.GetByIdAsync(id, cancellationToken);
 
@@ -19,6 +26,7 @@ internal sealed class ZadanieService(
     {
         var normalized = Normalize(zadanie);
         normalized.Id = 0;
+        await ValidateCreatedByAsync(normalized.CreatedById, cancellationToken);
         await ValidateGrzybobranieAsync(normalized.GrzybobranieId, cancellationToken);
         await ValidateAssignedToAsync(normalized.AssignedToId, cancellationToken);
 
@@ -86,6 +94,19 @@ internal sealed class ZadanieService(
         if (assignedToId is not int id)
         {
             return;
+        }
+
+        if (await grzybiarzRepository.GetByIdAsync(id, cancellationToken) is null)
+        {
+            throw new ValidationFailedException($"Grzybiarz {id} does not exist.");
+        }
+    }
+
+    private async Task ValidateCreatedByAsync(int? createdById, CancellationToken cancellationToken)
+    {
+        if (createdById is not int id)
+        {
+            throw new ValidationFailedException("CreatedById is required.");
         }
 
         if (await grzybiarzRepository.GetByIdAsync(id, cancellationToken) is null)

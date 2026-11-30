@@ -40,6 +40,23 @@ void main() {
     expect(controller.page!.content.single.id, '6');
   });
 
+  test('loadList waits until authentication is ready', () async {
+    var authReady = false;
+    final deferredController = ZadaniaController(repository, () => authReady);
+    addTearDown(deferredController.dispose);
+
+    await deferredController.loadList();
+
+    expect(deferredController.loading, isTrue);
+    expect(repository.listCalls, 0);
+
+    authReady = true;
+    await deferredController.loadList();
+
+    expect(deferredController.loading, isFalse);
+    expect(repository.listCalls, 1);
+  });
+
   test('loadDetail stores a task and handles missing tasks', () async {
     await controller.loadDetail('1');
     expect(controller.selected?.id, '1');
@@ -133,6 +150,7 @@ class _FakeZadanieRepository implements ZadanieRepository {
   String? lastQuery;
   int? lastPage;
   int? lastSize;
+  int listCalls = 0;
   int createCalls = 0;
   int updateCalls = 0;
   bool failGetById = false;
@@ -147,9 +165,9 @@ class _FakeZadanieRepository implements ZadanieRepository {
     String? sort,
     bool assignedToMe = true,
     bool createdByMe = true,
-    String? currentUserId,
     Set<ZadanieStatus>? statuses,
   }) async {
+    listCalls++;
     lastQuery = nazwa;
     lastPage = page;
     lastSize = size;

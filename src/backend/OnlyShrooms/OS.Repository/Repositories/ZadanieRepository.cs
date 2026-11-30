@@ -16,6 +16,22 @@ internal sealed class ZadanieRepository(OsDbContext context) : IZadanieRepositor
         return entities.Select(ZadanieMapper.ToModel).ToList();
     }
 
+    public async Task<IReadOnlyList<Zadanie>> GetFilteredAsync(
+        int userId,
+        bool assignedToMe,
+        bool createdByMe,
+        CancellationToken cancellationToken = default)
+    {
+        var entities = await context.Zadania
+            .AsNoTracking()
+            .Where(task =>
+                (assignedToMe && task.AssignedToId == userId)
+                || (createdByMe && task.CreatedById == userId))
+            .ToListAsync(cancellationToken);
+
+        return entities.Select(ZadanieMapper.ToModel).ToList();
+    }
+
     public async Task<Zadanie?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         var entity = await context.Zadania

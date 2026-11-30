@@ -15,6 +15,17 @@ internal sealed class FakeZadanieRepository : IZadanieRepository
     public Task<IReadOnlyList<Zadanie>> GetAllAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<Zadanie>>(_items.ToList());
 
+    public Task<IReadOnlyList<Zadanie>> GetFilteredAsync(
+        int userId,
+        bool assignedToMe,
+        bool createdByMe,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Zadanie>>(_items
+            .Where(item =>
+                (assignedToMe && item.AssignedToId == userId)
+                || (createdByMe && item.CreatedById == userId))
+            .ToList());
+
     public Task<Zadanie?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         => Task.FromResult(_items.SingleOrDefault(i => i.Id == id));
 

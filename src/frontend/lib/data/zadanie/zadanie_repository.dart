@@ -11,7 +11,6 @@ abstract class ZadanieRepository {
     String? sort,
     bool assignedToMe = true,
     bool createdByMe = true,
-    String? currentUserId,
     Set<ZadanieStatus>? statuses,
   });
 

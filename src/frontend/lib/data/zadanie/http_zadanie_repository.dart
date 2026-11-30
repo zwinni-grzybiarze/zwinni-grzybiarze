@@ -19,10 +19,15 @@ class HttpZadanieRepository implements ZadanieRepository {
     String? sort,
     bool assignedToMe = true,
     bool createdByMe = true,
-    String? currentUserId,
     Set<ZadanieStatus>? statuses,
   }) async {
-    final response = await _dio.get<List<dynamic>>('/api/zadania');
+    final response = await _dio.get<List<dynamic>>(
+      '/api/zadania',
+      queryParameters: {
+        'assignedToMe': assignedToMe,
+        'createdByMe': createdByMe,
+      },
+    );
     var items = (response.data ?? const <dynamic>[])
         .map((e) => Zadanie.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -35,12 +40,7 @@ class HttpZadanieRepository implements ZadanieRepository {
     items = items.where((task) {
       final statusMatches =
           task.status != null && allowedStatuses.contains(task.status);
-      final userMatches =
-          (!assignedToMe && !createdByMe) ||
-          (currentUserId != null &&
-              ((assignedToMe && task.assignedToId == currentUserId) ||
-                  (createdByMe && task.createdById == currentUserId)));
-      return statusMatches && userMatches;
+      return statusMatches;
     }).toList();
     return PageResponse.fromList(items, page: page, size: size);
   }

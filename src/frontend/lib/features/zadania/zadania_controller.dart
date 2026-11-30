@@ -19,10 +19,11 @@ final zadaniaControllerProvider = ChangeNotifierProvider<ZadaniaController>((
 ) {
   final controller = ZadaniaController(
     ref.watch(zadanieRepositoryProvider),
-    () => ref.read(authControllerProvider).user?.id,
+    () => ref.read(authControllerProvider).ready,
   );
   ref.listen(authControllerProvider, (previous, next) {
-    if (previous?.user?.id != next.user?.id) {
+    if (next.ready &&
+        (previous?.ready != true || previous?.user?.id != next.user?.id)) {
       unawaited(controller.loadList(page: 0));
     }
   });
@@ -30,19 +31,19 @@ final zadaniaControllerProvider = ChangeNotifierProvider<ZadaniaController>((
 });
 
 class ZadaniaController extends ChangeNotifier {
-  ZadaniaController(this._repo, [String? Function()? currentUserId])
-    : _currentUserId = currentUserId ?? _noCurrentUser;
+  ZadaniaController(this._repo, [bool Function()? authReady])
+    : _authReady = authReady ?? _alwaysReady;
 
   final ZadanieRepository _repo;
-  final String? Function() _currentUserId;
+  final bool Function() _authReady;
 
-  static String? _noCurrentUser() => null;
+  static bool _alwaysReady() => true;
 
   PageResponse<Zadanie>? page;
   String search = '';
   int pageIndex = 0;
   int pageSize = 5;
-  bool loading = false;
+  bool loading = true;
   String? error;
   bool assignedToMe = true;
   bool createdByMe = true;
@@ -62,6 +63,8 @@ class ZadaniaController extends ChangeNotifier {
     if (page != null) pageIndex = page;
     if (nazwa != null) search = nazwa;
     notifyListeners();
+    if (!_authReady()) return;
+
     try {
       final result = await _repo.list(
         nazwa: search.isEmpty ? null : search,
@@ -69,7 +72,6 @@ class ZadaniaController extends ChangeNotifier {
         size: pageSize,
         assignedToMe: assignedToMe,
         createdByMe: createdByMe,
-        currentUserId: _currentUserId(),
         statuses: selectedStatuses,
       );
       if (requestVersion == _listRequestVersion) this.page = result;

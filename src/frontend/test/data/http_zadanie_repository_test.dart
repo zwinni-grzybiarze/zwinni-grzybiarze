@@ -56,30 +56,38 @@ void main() {
   test(
     'default filters include matching tasks and exclude unowned linked tasks',
     () async {
-      final result = await repository.list(currentUserId: '7', size: 10);
+      final result = await repository.list(size: 10);
 
       expect(result.content.map((task) => task.nazwa), [
         'Assigned',
         'Created',
         'Both',
       ]);
+      expect(adapter.lastQueryParameters, {
+        'assignedToMe': true,
+        'createdByMe': true,
+      });
     },
   );
 
-  test(
-    'selected filters exclude linked tasks that do not match them',
-    () async {
-      final result = await repository.list(size: 10);
+  test('selected ownership filters are sent to the API', () async {
+    final result = await repository.list(
+      assignedToMe: false,
+      createdByMe: true,
+      size: 10,
+    );
 
-      expect(result.content, isEmpty);
-    },
-  );
+    expect(result.content.map((task) => task.nazwa), ['Created', 'Both']);
+    expect(adapter.lastQueryParameters, {
+      'assignedToMe': false,
+      'createdByMe': true,
+    });
+  });
 
   test('disabling user and status filters returns every task', () async {
     final result = await repository.list(
       assignedToMe: false,
       createdByMe: false,
-      currentUserId: '7',
       statuses: ZadanieStatus.values.toSet(),
       size: 10,
     );
@@ -91,7 +99,6 @@ void main() {
     final result = await repository.list(
       assignedToMe: false,
       createdByMe: false,
-      currentUserId: '7',
       size: 10,
     );
 
@@ -107,7 +114,6 @@ void main() {
     final result = await repository.list(
       assignedToMe: false,
       createdByMe: false,
-      currentUserId: '7',
       statuses: {ZadanieStatus.zarchiwizowane},
       size: 10,
     );
@@ -132,6 +138,7 @@ class _TasksAdapter implements HttpClientAdapter {
 
   final List<Map<String, Object>> tasks;
   Map<String, dynamic>? lastPutBody;
+  Map<String, dynamic>? lastQueryParameters;
 
   @override
   Future<ResponseBody> fetch(
@@ -160,8 +167,18 @@ class _TasksAdapter implements HttpClientAdapter {
       );
     }
 
+    lastQueryParameters = options.queryParameters;
+    final assignedToMe = options.queryParameters['assignedToMe'] != false;
+    final createdByMe = options.queryParameters['createdByMe'] != false;
+    final filtered = !assignedToMe && !createdByMe
+        ? tasks
+        : tasks.where((task) {
+            return (assignedToMe && task['assignedToId'] == 7) ||
+                (createdByMe && task['createdById'] == 7);
+          }).toList();
+
     return ResponseBody.fromString(
-      jsonEncode(tasks),
+      jsonEncode(filtered),
       200,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
