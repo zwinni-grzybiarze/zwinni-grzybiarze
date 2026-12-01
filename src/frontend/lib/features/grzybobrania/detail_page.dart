@@ -6,6 +6,7 @@ import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybobranie.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
+import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
@@ -28,6 +29,7 @@ class GrzybobranieDetailPage extends ConsumerStatefulWidget {
 class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
+  final _zadaniaTabKey = GlobalKey<_ZadaniaTabState>();
 
   @override
   void initState() {
@@ -162,14 +164,14 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
               controller: _tabs,
               children: [
                 _OverviewTab(itemId: g.id),
-                _ZadaniaTab(grzybobranieId: g.id),
+                _ZadaniaTab(key: _zadaniaTabKey, grzybobranieId: g.id),
                 _MembersTab(grzybobranieId: g.id),
               ],
             ),
     );
   }
 
-  void _addZadanie(String grzybobranieId) {
+  Future<void> _addZadanie(String grzybobranieId) async {
     final uri = Uri(
       path: '/zadania/new',
       queryParameters: {
@@ -177,7 +179,11 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
         'returnToGrzybobranieId': grzybobranieId,
       },
     );
-    context.push(uri.toString());
+    await context.push(uri.toString());
+    final tabState = _zadaniaTabKey.currentState;
+    if (mounted && _tabs.index == 1 && tabState != null) {
+      await tabState._loadZadania();
+    }
   }
 
   Future<void> _addMember(String grzybobranieId) async {
@@ -346,7 +352,7 @@ class _OverviewTab extends ConsumerWidget {
 }
 
 class _ZadaniaTab extends ConsumerStatefulWidget {
-  const _ZadaniaTab({required this.grzybobranieId});
+  const _ZadaniaTab({super.key, required this.grzybobranieId});
 
   final String grzybobranieId;
 
@@ -377,7 +383,13 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
       final result = <Zadanie>[];
       var page = 0;
       while (true) {
-        final response = await repository.list(page: page, size: 100);
+        final response = await repository.list(
+          page: page,
+          size: 100,
+          assignedToMe: false,
+          createdByMe: false,
+          statuses: Set.of(ZadanieStatus.values),
+        );
         result.addAll(response.content);
         if (!response.hasNext) break;
         page = response.number + 1;
@@ -422,7 +434,12 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                     ),
                   )
                 : _zadania.isEmpty
-                ? const Center(child: Text('Brak zadań',style: TextStyle(color: OnlyShroomsTheme.cream)))
+                ? const Center(
+                    child: Text(
+                      'Brak zadań',
+                      style: TextStyle(color: OnlyShroomsTheme.cream),
+                    ),
+                  )
                 : ListView.separated(
                     padding: context.pagePadding.copyWith(
                       top: context.isCompact ? 12 : 16,
@@ -439,7 +456,7 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                             zadanie.status?.label ?? 'Bez statusu',
                           ),
                           trailing: const Icon(Icons.chevron_right),
-                          onTap: () {
+                          onTap: () async {
                             final returnTo = Uri(
                               path: '/grzybobrania/${widget.grzybobranieId}',
                               queryParameters: {'tab': 'zadania'},
@@ -448,7 +465,8 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                               path: '/zadania/${zadanie.id}',
                               queryParameters: {'returnTo': returnTo},
                             );
-                            context.push(taskLocation.toString());
+                            await context.push(taskLocation.toString());
+                            if (mounted) await _loadZadania();
                           },
                         ),
                       );
@@ -485,8 +503,7 @@ class _MembersTab extends ConsumerWidget {
           : ListView.separated(
               padding: context.pagePadding,
               itemCount: members.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: 6),
+              separatorBuilder: (context, index) => const SizedBox(height: 6),
               itemBuilder: (context, i) {
                 final m = members[i];
                 return Card(

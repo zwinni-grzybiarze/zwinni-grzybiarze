@@ -67,6 +67,7 @@ namespace OS.Repository.Migrations
             // Match runtime NormalizeEmail (Trim + ToLowerInvariant) before unique index.
             migrationBuilder.Sql("UPDATE Grzybiarze SET Email = lower(trim(Email));");
 
+            migrationBuilder.Sql("""DROP INDEX IF EXISTS "IX_Grzybiarze_Email";""");
             migrationBuilder.CreateIndex(
                 name: "IX_Grzybiarze_Email",
                 table: "Grzybiarze",

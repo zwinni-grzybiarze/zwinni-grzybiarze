@@ -72,6 +72,48 @@ public sealed class ZadanieRepositoryTests
     }
 
     [TestMethod]
+    public async Task GetFilteredAsync_ReturnsTasksCreatedOrAssignedToUser()
+    {
+        var currentUser = new GrzybiarzEntity
+        {
+            Email = "current@example.test",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        };
+        var otherUser = new GrzybiarzEntity
+        {
+            Email = "other@example.test",
+            Imie = "Jan",
+            Nazwisko = "Las",
+        };
+        _context.Grzybiarze.AddRange(currentUser, otherUser);
+        await _context.SaveChangesAsync();
+
+        var createdByCurrentUser = Create("Created by me");
+        createdByCurrentUser.CreatedById = currentUser.Id;
+        await _repository.AddAsync(createdByCurrentUser);
+
+        var assignedToCurrentUser = Create("Assigned to me");
+        assignedToCurrentUser.CreatedById = otherUser.Id;
+        assignedToCurrentUser.AssignedToId = currentUser.Id;
+        await _repository.AddAsync(assignedToCurrentUser);
+
+        var unrelated = Create("Unrelated");
+        unrelated.CreatedById = otherUser.Id;
+        unrelated.AssignedToId = otherUser.Id;
+        await _repository.AddAsync(unrelated);
+
+        var filtered = await _repository.GetFilteredAsync(
+            currentUser.Id,
+            assignedToMe: true,
+            createdByMe: true);
+
+        CollectionAssert.AreEquivalent(
+            new[] { "Created by me", "Assigned to me" },
+            filtered.Select(task => task.Nazwa).ToArray());
+    }
+
+    [TestMethod]
     public async Task UpdateAsync_ChangesFieldsAndKeepsId()
     {
         var added = await _repository.AddAsync(Create());
@@ -98,6 +140,90 @@ public sealed class ZadanieRepositoryTests
         missing.Id = 12345;
 
         Assert.IsNull(await _repository.UpdateAsync(missing));
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_OmittedOwnershipFields_PreservesThem()
+    {
+        var creator = new GrzybiarzEntity
+        {
+            Email = "creator@example.test",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        };
+        var assignee = new GrzybiarzEntity
+        {
+            Email = "assignee@example.test",
+            Imie = "Jan",
+            Nazwisko = "Las",
+        };
+        _context.Grzybiarze.AddRange(creator, assignee);
+        await _context.SaveChangesAsync();
+
+        var task = Create();
+        task.CreatedById = creator.Id;
+        task.AssignedToId = assignee.Id;
+        var added = await _repository.AddAsync(task);
+
+        var changes = Create("Zmienione");
+        changes.Id = added.Id;
+        changes.CreatedById = 999;
+        changes.AssignedToId = null;
+        var updated = await _repository.UpdateAsync(changes, default, true, false, creator.Id);
+
+        Assert.IsNotNull(updated);
+        Assert.AreEqual(creator.Id, updated.CreatedById);
+        Assert.AreEqual(assignee.Id, updated.AssignedToId);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_OwnedTaskByAnotherUser_ReturnsNull()
+    {
+        var creator = new GrzybiarzEntity
+        {
+            Email = "owner@example.test",
+            Imie = "Owner",
+            Nazwisko = "User",
+        };
+        _context.Grzybiarze.Add(creator);
+        await _context.SaveChangesAsync();
+
+        var task = Create();
+        task.CreatedById = creator.Id;
+        var added = await _repository.AddAsync(task);
+        var changes = Create("Nieuprawniona zmiana");
+        changes.Id = added.Id;
+
+        var updated = await _repository.UpdateAsync(changes, default, true, true, 7);
+
+        Assert.IsNull(updated);
+        var loaded = await _repository.GetByIdAsync(added.Id);
+        Assert.AreEqual(added.Nazwa, loaded!.Nazwa);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_ExplicitNullAssignedToId_ClearsAssignment()
+    {
+        var assignee = new GrzybiarzEntity
+        {
+            Email = "assigned@example.test",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        };
+        _context.Grzybiarze.Add(assignee);
+        await _context.SaveChangesAsync();
+
+        var task = Create();
+        task.AssignedToId = assignee.Id;
+        var added = await _repository.AddAsync(task);
+        var changes = Create("Odłączone");
+        changes.Id = added.Id;
+        changes.AssignedToId = null;
+
+        var updated = await _repository.UpdateAsync(changes, default, true, true);
+
+        Assert.IsNotNull(updated);
+        Assert.IsNull(updated.AssignedToId);
     }
 
     [TestMethod]

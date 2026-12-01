@@ -6,6 +6,7 @@ import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
+import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
 class ZadanieDetailPage extends ConsumerStatefulWidget {
@@ -18,17 +19,16 @@ class ZadanieDetailPage extends ConsumerStatefulWidget {
   ConsumerState<ZadanieDetailPage> createState() => _ZadanieDetailPageState();
 }
 
-class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
   String? _grzybobranieName;
+  List<Grzybiarz> _grzybiarze = const [];
   bool _grzybobranieLoading = false;
   Object? _grzybobranieError;
+  Object? _grzybiarzeError;
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadDetail();
     });
@@ -39,6 +39,13 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage>
     if (!mounted) return;
     final zadanie = ref.read(zadaniaControllerProvider).selected;
     final grzybobranieId = zadanie?.grzybobranieId;
+    try {
+      _grzybiarze = await ref.read(grzybiarzRepositoryProvider).list();
+    } catch (error) {
+      _grzybiarzeError = error;
+    }
+    if (!mounted) return;
+    setState(() {});
     if (zadanie?.id != widget.id || grzybobranieId == null) return;
 
     setState(() {
@@ -64,16 +71,9 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage>
   }
 
   @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final ctrl = ref.watch(zadaniaControllerProvider);
     final z = ctrl.selected;
-    final compact = context.isCompact;
 
     return Scaffold(
       appBar: AppBar(
@@ -85,8 +85,7 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage>
         shadowColor: Colors.transparent,
         toolbarHeight: kToolbarHeight,
         leading: BackButton(
-          onPressed: () =>
-              popOrGo(context, widget.returnToPath ?? '/zadania'),
+          onPressed: () => popOrGo(context, widget.returnToPath ?? '/zadania'),
         ),
         title: Text(
           z?.nazwa != null ? 'Zadanie „${z!.nazwa}”' : 'Zadanie',
@@ -110,123 +109,20 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage>
               icon: const Icon(Icons.edit),
             ),
         ],
-        bottom: TabBar(
-          controller: _tabs,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: OnlyShroomsTheme.cream,
-          indicatorWeight: 2,
-          dividerColor: Colors.transparent,
-          labelStyle: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: compact ? 12 : 14,
-          ),
-          unselectedLabelStyle: TextStyle(fontSize: compact ? 12 : 14),
-          tabs: compact
-              ? const [
-                  Tab(
-                    height: 44,
-                    icon: Icon(Icons.info_outline, size: 20),
-                    text: 'Info',
-                  ),
-                  Tab(
-                    height: 44,
-                    icon: Icon(Icons.group, size: 20),
-                    text: 'Ekipa',
-                  ),
-                ]
-              : const [
-                  Tab(height: 30, text: 'Szczegóły'),
-                  Tab(height: 30, text: 'Członkowie'),
-                ],
-        ),
       ),
-      floatingActionButton: z == null
-          ? null
-          : AnimatedBuilder(
-              animation: _tabs,
-              builder: (context, child) {
-                if (_tabs.index != 1) return const SizedBox.shrink();
-                return compact
-                    ? FloatingActionButton(
-                        onPressed: () => _addMember(z.id),
-                        tooltip: 'Dodaj członka',
-                        child: const Icon(Icons.person_add),
-                      )
-                    : FloatingActionButton.extended(
-                        onPressed: () => _addMember(z.id),
-                        icon: const Icon(Icons.person_add),
-                        label: const Text('Dodaj członka'),
-                      );
-              },
-            ),
       body: ctrl.detailLoading
           ? const Center(child: CircularProgressIndicator())
           : z == null
           ? const Center(child: Text('Nie znaleziono'))
-          : TabBarView(
-              controller: _tabs,
-              children: [
-                _OverviewTab(
-                  itemId: z.id,
-                  grzybobranieName: _grzybobranieName,
-                  grzybobranieLoading: _grzybobranieLoading,
-                  grzybobranieError: _grzybobranieError,
-                ),
-                _MembersTab(zadanieId: z.id),
-              ],
+          : _OverviewTab(
+              itemId: z.id,
+              grzybobranieName: _grzybobranieName,
+              grzybobranieLoading: _grzybobranieLoading,
+              grzybobranieError: _grzybobranieError,
+              grzybiarze: _grzybiarze,
+              grzybiarzeError: _grzybiarzeError,
             ),
     );
-  }
-
-  Future<void> _addMember(String zadanieId) async {
-    final imie = TextEditingController();
-    final nazwisko = TextEditingController();
-    final email = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Dodaj członka'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: imie,
-                decoration: const InputDecoration(labelText: 'Imię'),
-              ),
-              TextField(
-                controller: nazwisko,
-                decoration: const InputDecoration(labelText: 'Nazwisko'),
-              ),
-              TextField(
-                controller: email,
-                decoration: const InputDecoration(labelText: 'E-mail'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Anuluj'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Dodaj'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    if (imie.text.trim().isEmpty || nazwisko.text.trim().isEmpty) return;
-    final member = Grzybiarz(
-      id: 'local-${DateTime.now().millisecondsSinceEpoch}',
-      imie: imie.text.trim(),
-      nazwisko: nazwisko.text.trim(),
-      email: email.text.trim().isEmpty ? null : email.text.trim(),
-    );
-    await ref.read(zadaniaControllerProvider.notifier).addMember(zadanieId, member);
   }
 }
 
@@ -236,12 +132,16 @@ class _OverviewTab extends ConsumerWidget {
     required this.grzybobranieName,
     required this.grzybobranieLoading,
     required this.grzybobranieError,
+    required this.grzybiarze,
+    required this.grzybiarzeError,
   });
 
   final String itemId;
   final String? grzybobranieName;
   final bool grzybobranieLoading;
   final Object? grzybobranieError;
+  final List<Grzybiarz> grzybiarze;
+  final Object? grzybiarzeError;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -258,6 +158,8 @@ class _OverviewTab extends ConsumerWidget {
         : grzybobranieError != null
         ? 'Nie udało się wczytać nazwy — id: $grzybobranieId'
         : '${grzybobranieName ?? 'Grzybobranie'} ($grzybobranieId)';
+    final createdBy = _userLabel(z.createdById);
+    final assignedTo = _userLabel(z.assignedToId);
 
     return AdaptivePage(
       child: SingleChildScrollView(
@@ -273,9 +175,13 @@ class _OverviewTab extends ConsumerWidget {
               if (compact) ...[
                 _stackRow('Status', z.status?.label ?? '—'),
                 _stackRow('Grzybobranie', grzybobranie),
+                _stackRow('Utworzone przez', createdBy),
+                _stackRow('Przypisane do', assignedTo),
               ] else ...[
                 _row('Status', z.status?.label ?? '—'),
                 _row('Grzybobranie', grzybobranie),
+                _row('Utworzone przez', createdBy),
+                _row('Przypisane do', assignedTo),
               ],
               const SizedBox(height: 12),
               Text('Opis', style: Theme.of(context).textTheme.titleMedium),
@@ -286,6 +192,16 @@ class _OverviewTab extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  String _userLabel(String? id) {
+    if (id == null || id.isEmpty) return '—';
+    for (final user in grzybiarze) {
+      if (user.id == id) return user.displayName;
+    }
+    return grzybiarzeError == null
+        ? 'id: $id'
+        : 'id: $id (nie udało się wczytać nazwy)';
   }
 
   Widget _row(String label, String value) {
@@ -318,58 +234,6 @@ class _OverviewTab extends ConsumerWidget {
           Text(value),
         ],
       ),
-    );
-  }
-}
-
-class _MembersTab extends ConsumerWidget {
-  const _MembersTab({required this.zadanieId});
-
-  final String zadanieId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ctrl = ref.watch(zadaniaControllerProvider);
-    final members = ctrl.selected?.czlonkowie ?? const [];
-    final compact = context.isCompact;
-
-    return AdaptivePage(
-      padding: EdgeInsets.zero,
-      child: members.isEmpty
-          ? const Center(
-              child: Text(
-                'Brak członków',
-                style: TextStyle(color: OnlyShroomsTheme.cream),
-              ),
-            )
-          : ListView.separated(
-              padding: context.pagePadding,
-              itemCount: members.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: 6),
-              itemBuilder: (context, i) {
-                final m = members[i];
-                return Card(
-                  child: ListTile(
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: compact ? 12 : 16,
-                      vertical: 4,
-                    ),
-                    leading: CircleAvatar(
-                      child: Text(m.imie.isNotEmpty ? m.imie[0] : '?'),
-                    ),
-                    title: Text(m.displayName),
-                    subtitle: Text(m.email ?? 'id: ${m.id}'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.person_remove_outlined),
-                      onPressed: () => ref
-                          .read(zadaniaControllerProvider.notifier)
-                          .removeMember(zadanieId, m.id),
-                    ),
-                  ),
-                );
-              },
-            ),
     );
   }
 }

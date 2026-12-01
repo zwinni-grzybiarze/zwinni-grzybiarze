@@ -13,5 +13,7 @@ public class CreateZadanieRequest
 
     public int? GrzybobranieId { get; set; }
 
+    public int? AssignedToId { get; set; }
+
     public ZadanieStatusDto? Status { get; set; } = ZadanieStatusDto.Otwarte;
 }

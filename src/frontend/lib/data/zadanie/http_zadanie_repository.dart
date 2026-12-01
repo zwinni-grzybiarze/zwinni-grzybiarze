@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:onlyshrooms/core/page_response.dart';
 import 'package:onlyshrooms/data/zadanie/zadanie_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
+import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 
 /// HTTP impl — enabled when USE_MOCK_DATA=false and exposed domain APIs.
@@ -16,8 +17,17 @@ class HttpZadanieRepository implements ZadanieRepository {
     int page = 0,
     int size = 10,
     String? sort,
+    bool assignedToMe = true,
+    bool createdByMe = true,
+    Set<ZadanieStatus>? statuses,
   }) async {
-    final response = await _dio.get<List<dynamic>>('/api/zadania');
+    final response = await _dio.get<List<dynamic>>(
+      '/api/zadania',
+      queryParameters: {
+        'assignedToMe': assignedToMe,
+        'createdByMe': createdByMe,
+      },
+    );
     var items = (response.data ?? const <dynamic>[])
         .map((e) => Zadanie.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -25,14 +35,20 @@ class HttpZadanieRepository implements ZadanieRepository {
       final q = nazwa.trim().toLowerCase();
       items = items.where((g) => g.nazwa.toLowerCase().contains(q)).toList();
     }
+    final allowedStatuses =
+        statuses ?? {ZadanieStatus.otwarte, ZadanieStatus.zamkniete};
+    items = items.where((task) {
+      final statusMatches =
+          task.status != null && allowedStatuses.contains(task.status);
+      return statusMatches;
+    }).toList();
     return PageResponse.fromList(items, page: page, size: size);
   }
 
   @override
   Future<Zadanie?> getById(String id) async {
     try {
-      final response =
-          await _dio.get<Map<String, dynamic>>('/api/zadania/$id');
+      final response = await _dio.get<Map<String, dynamic>>('/api/zadania/$id');
       final data = response.data;
       if (data == null) return null;
       return Zadanie.fromJson(data);
@@ -87,8 +103,6 @@ class HttpZadanieRepository implements ZadanieRepository {
 
   @override
   Future<void> removeCzlonnek(String zadanieId, String grzybiarzId) async {
-    await _dio.delete(
-      '/api/zadania/$zadanieId/czlonkowie/$grzybiarzId',
-    );
+    await _dio.delete('/api/zadania/$zadanieId/czlonkowie/$grzybiarzId');
   }
 }

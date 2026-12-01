@@ -154,6 +154,12 @@ namespace OS.Repository.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("AssignedToId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("GrzybobranieId")
                         .HasColumnType("INTEGER");
 
@@ -172,6 +178,10 @@ namespace OS.Repository.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AssignedToId");
+
+                    b.HasIndex("CreatedById");
+
                     b.HasIndex("GrzybobranieId");
 
                     b.ToTable("Zadania", (string)null);
@@ -179,6 +189,16 @@ namespace OS.Repository.Migrations
 
             modelBuilder.Entity("OS.Entities.ZadanieEntity", b =>
                 {
+                    b.HasOne("OS.Entities.GrzybiarzEntity", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedToId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OS.Entities.GrzybiarzEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("OS.Entities.GrzybobranieEntity", null)
                         .WithMany()
                         .HasForeignKey("GrzybobranieId")

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,44 +7,50 @@ import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 import 'package:onlyshrooms/domain/status_zadania.dart';
+import 'package:onlyshrooms/features/auth/auth_controller.dart';
+import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
 class ZadaniaListPage extends ConsumerStatefulWidget {
   const ZadaniaListPage({super.key});
 
   @override
-  ConsumerState<ZadaniaListPage> createState() =>
-      _ZadaniaListPageState();
+  ConsumerState<ZadaniaListPage> createState() => _ZadaniaListPageState();
 }
 
 class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
+  static const _filterButtonWidth = 48.0;
+  static const _searchButtonWidth = 96.0;
+
   final _searchCtrl = TextEditingController();
+  final Map<String, String> _userNames = {};
+  Object? _userNamesError;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(zadaniaControllerProvider.notifier).loadList();
+      final auth = ref.read(authControllerProvider);
+      if (auth.ready && auth.user != null) {
+        unawaited(_loadUserNames());
+      }
     });
   }
 
   @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  void _runSearch() {
-    ref
-        .read(zadaniaControllerProvider.notifier)
-        .loadList(page: 0, nazwa: _searchCtrl.text);
-  }
-
-  @override
   Widget build(BuildContext context) {
+    ref.listen(authControllerProvider, (previous, next) {
+      if (next.ready &&
+          (previous?.ready != true || previous?.user?.id != next.user?.id)) {
+        unawaited(_loadUserNames());
+      }
+    });
+
     final ctrl = ref.watch(zadaniaControllerProvider);
     final page = ctrl.page;
     final compact = context.isCompact;
+    final searchButtonWidth = compact ? 48.0 : _searchButtonWidth;
 
     return Scaffold(
       floatingActionButton: compact
@@ -75,43 +83,91 @@ class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                if (compact)
-                  FilledButton(
-                    onPressed: _runSearch,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: EdgeInsets.zero,
+                MenuAnchor(
+                  alignmentOffset: const Offset(0, 8),
+                  style: const MenuStyle(
+                    minimumSize: WidgetStatePropertyAll(Size(280, 0)),
+                    padding: WidgetStatePropertyAll(EdgeInsets.all(8)),
+                  ),
+                  menuChildren: const [_TaskFiltersMenu()],
+                  builder: (context, menuController, child) => SizedBox(
+                    width: _filterButtonWidth,
+                    child: IconButton(
+                      tooltip: 'Filtry zadań',
+                      color: OnlyShroomsTheme.cream,
+                      onPressed: () => menuController.isOpen
+                          ? menuController.close()
+                          : menuController.open(),
+                      icon: const Icon(Icons.filter_list),
                     ),
-                    child: const Icon(Icons.search),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (compact)
+                  SizedBox(
+                    width: searchButtonWidth,
+                    child: FilledButton(
+                      onPressed: _runSearch,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: EdgeInsets.zero,
+                      ),
+                      child: const Icon(Icons.search),
+                    ),
                   )
                 else
-                  FilledButton(
-                    onPressed: _runSearch,
-                    child: const Text('Szukaj'),
+                  SizedBox(
+                    width: searchButtonWidth,
+                    child: FilledButton(
+                      onPressed: _runSearch,
+                      child: const Text('Szukaj'),
+                    ),
                   ),
               ],
             ),
             SizedBox(height: compact ? 12 : 16),
             if (ctrl.loading)
-              const Expanded(
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const Expanded(child: Center(child: CircularProgressIndicator()))
             else if (ctrl.error != null)
               Expanded(child: Center(child: Text(ctrl.error!)))
             else if (page == null || page.content.isEmpty)
               const Expanded(
-                child: Center(child: Text('Brak zadań')),
+                child: Center(
+                  child: Text(
+                    'Brak zadań',
+                    style: TextStyle(color: OnlyShroomsTheme.cream),
+                  ),
+                ),
               )
             else ...[
               Expanded(
-                child: ListView.separated(
-                  itemCount: page.content.length,
-                  separatorBuilder: (context, index) =>
-                      SizedBox(height: compact ? 6 : 8),
-                  itemBuilder: (context, i) {
-                    return _ZadanieTile(
-                      item: page.content[i],
-                      compact: compact,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final tileWidth =
+                        (constraints.maxWidth -
+                                8 -
+                                _filterButtonWidth -
+                                8 -
+                                searchButtonWidth)
+                            .clamp(0.0, constraints.maxWidth);
+                    return ListView.separated(
+                      itemCount: page.content.length,
+                      separatorBuilder: (context, index) =>
+                          SizedBox(height: compact ? 6 : 8),
+                      itemBuilder: (context, i) {
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox(
+                            width: tileWidth,
+                            child: _ZadanieTile(
+                              item: page.content[i],
+                              compact: compact,
+                              userNames: _userNames,
+                              userNamesError: _userNamesError,
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
                 ),
@@ -169,13 +225,100 @@ class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
       ),
     );
   }
+
+  Future<void> _loadUserNames() async {
+    final auth = ref.read(authControllerProvider);
+    if (!auth.ready || auth.user == null) return;
+
+    try {
+      final users = await ref.read(grzybiarzRepositoryProvider).list();
+      if (!mounted) return;
+      setState(() {
+        _userNames
+          ..clear()
+          ..addEntries(
+            users.map((user) => MapEntry(user.id, user.displayName)),
+          );
+        _userNamesError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _userNamesError = error);
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _runSearch() {
+    ref
+        .read(zadaniaControllerProvider.notifier)
+        .loadList(page: 0, nazwa: _searchCtrl.text);
+  }
+}
+
+class _TaskFiltersMenu extends ConsumerWidget {
+  const _TaskFiltersMenu();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(zadaniaControllerProvider);
+    final notifier = ref.read(zadaniaControllerProvider.notifier);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Przypisane do mnie'),
+          value: controller.assignedToMe,
+          onChanged: (value) => notifier.toggleAssignedFilter(value ?? false),
+        ),
+        CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Utworzone przeze mnie'),
+          value: controller.createdByMe,
+          onChanged: (value) => notifier.toggleCreatedFilter(value ?? false),
+        ),
+        const Divider(),
+        for (final status in ZadanieStatus.values)
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(status.label),
+            value: controller.selectedStatuses.contains(status),
+            onChanged: (_) => notifier.toggleStatusFilter(status),
+          ),
+      ],
+    );
+  }
 }
 
 class _ZadanieTile extends StatelessWidget {
-  const _ZadanieTile({required this.item, required this.compact});
+  const _ZadanieTile({
+    required this.item,
+    required this.compact,
+    required this.userNames,
+    required this.userNamesError,
+  });
 
   final Zadanie item;
   final bool compact;
+  final Map<String, String> userNames;
+  final Object? userNamesError;
+
+  String _userLabel(String id) {
+    final displayName = userNames[id];
+    if (displayName != null) return displayName;
+    return userNamesError == null
+        ? 'id: $id'
+        : 'id: $id (nie udało się wczytać nazwy)';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -197,10 +340,19 @@ class _ZadanieTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (item.opis != null) Text(item.opis!),
+            if (item.createdById != null)
+              Text(
+                'Utworzył: ${_userLabel(item.createdById!)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            if (item.assignedToId != null)
+              Text(
+                'Przydzielone do: ${_userLabel(item.assignedToId!)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
           ],
         ),
-        isThreeLine: !compact &&
-            item.opis != null,
+        isThreeLine: !compact && item.opis != null,
         trailing: status == null
             ? null
             : Chip(

@@ -12,6 +12,16 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
     private const int SqliteConstraintErrorCode = 19;
     private const int SqliteConstraintUniqueExtendedErrorCode = 2067;
 
+    public async Task<IReadOnlyList<Grzybiarz>> GetAllAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var entities = await context.Grzybiarze
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return entities.Select(GrzybiarzMapper.ToModel).ToList();
+    }
+
     public async Task<Grzybiarz> AddAsync(
         Grzybiarz grzybiarz,
         CancellationToken cancellationToken = default)

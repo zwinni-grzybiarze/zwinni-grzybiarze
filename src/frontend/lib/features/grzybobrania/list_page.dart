@@ -16,6 +16,9 @@ class GrzybobraniaListPage extends ConsumerStatefulWidget {
 }
 
 class _GrzybobraniaListPageState extends ConsumerState<GrzybobraniaListPage> {
+  static const _filterButtonWidth = 48.0;
+  static const _searchButtonWidth = 96.0;
+
   final _searchCtrl = TextEditingController();
 
   @override
@@ -38,94 +41,12 @@ class _GrzybobraniaListPageState extends ConsumerState<GrzybobraniaListPage> {
         .loadList(page: 0, nazwa: _searchCtrl.text);
   }
 
-  Future<void> _openStatusSheet() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: OnlyShroomsTheme.cream,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (sheetContext) {
-        return Consumer(
-          builder: (context, ref, _) {
-            final selected =
-                ref.watch(grzybobraniaControllerProvider).selectedStatuses;
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 12, 8, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: OnlyShroomsTheme.bark.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                      child: Text(
-                        'Filtruj statusy',
-                        style: Theme.of(sheetContext)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(
-                              color: OnlyShroomsTheme.bark,
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                    ),
-                    for (final status in GrzybobranieStatus.values)
-                      CheckboxListTile(
-                        value: selected.contains(status),
-                        title: Text(
-                          status.label,
-                          style: const TextStyle(
-                            color: OnlyShroomsTheme.bark,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        activeColor: OnlyShroomsTheme.moss,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        onChanged: (_) {
-                          ref
-                              .read(grzybobraniaControllerProvider.notifier)
-                              .toggleStatusFilter(status);
-                        },
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                      child: FilledButton(
-                        onPressed: () => Navigator.of(sheetContext).pop(),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: OnlyShroomsTheme.moss,
-                          foregroundColor: OnlyShroomsTheme.cream,
-                        ),
-                        child: const Text('Gotowe'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final ctrl = ref.watch(grzybobraniaControllerProvider);
     final page = ctrl.page;
     final compact = context.isCompact;
+    final searchButtonWidth = compact ? 48.0 : _searchButtonWidth;
 
     return Scaffold(
       floatingActionButton: compact
@@ -158,62 +79,98 @@ class _GrzybobraniaListPageState extends ConsumerState<GrzybobraniaListPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                if (compact)
-                  FilledButton(
-                    onPressed: _runSearch,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: EdgeInsets.zero,
+                MenuAnchor(
+                  alignmentOffset: const Offset(0, 8),
+                  style: const MenuStyle(
+                    minimumSize: WidgetStatePropertyAll(Size(280, 0)),
+                    padding: WidgetStatePropertyAll(EdgeInsets.all(8)),
+                  ),
+                  menuChildren: const [_GrzybobraniaFiltersMenu()],
+                  builder: (context, menuController, child) => SizedBox(
+                    width: _filterButtonWidth,
+                    child: IconButton(
+                      tooltip: 'Filtry grzybobrań',
+                      color: OnlyShroomsTheme.cream,
+                      onPressed: () => menuController.isOpen
+                          ? menuController.close()
+                          : menuController.open(),
+                      icon: const Icon(Icons.filter_list),
                     ),
-                    child: const Icon(Icons.search),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (compact)
+                  SizedBox(
+                    width: searchButtonWidth,
+                    child: FilledButton(
+                      onPressed: _runSearch,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: EdgeInsets.zero,
+                      ),
+                      child: const Icon(Icons.search),
+                    ),
                   )
                 else
-                  FilledButton(
-                    onPressed: _runSearch,
-                    child: const Text('Szukaj'),
+                  SizedBox(
+                    width: searchButtonWidth,
+                    child: FilledButton(
+                      onPressed: _runSearch,
+                      child: const Text('Szukaj'),
+                    ),
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            if (compact)
-              _StatusFilterButton(
-                selected: ctrl.selectedStatuses,
-                onPressed: _openStatusSheet,
-              )
-            else
-              _StatusFilterChips(
-                selected: ctrl.selectedStatuses,
-                onToggle: (status) {
-                  ref
-                      .read(grzybobraniaControllerProvider.notifier)
-                      .toggleStatusFilter(status);
-                },
-              ),
             SizedBox(height: compact ? 12 : 16),
             if (ctrl.loading)
-              const Expanded(
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const Expanded(child: Center(child: CircularProgressIndicator()))
             else if (ctrl.error != null)
               Expanded(child: Center(child: Text(ctrl.error!)))
             else if (ctrl.selectedStatuses.isEmpty)
               const Expanded(
-                child: Center(child: Text('Wybierz status')),
+                child: Center(
+                  child: Text(
+                    'Wybierz status',
+                    style: TextStyle(color: OnlyShroomsTheme.cream),
+                  ),
+                ),
               )
             else if (page == null || page.content.isEmpty)
               const Expanded(
-                child: Center(child: Text('Brak grzybobrań')),
+                child: Center(
+                  child: Text(
+                    'Brak grzybobrań',
+                    style: TextStyle(color: OnlyShroomsTheme.cream),
+                  ),
+                ),
               )
             else ...[
               Expanded(
-                child: ListView.separated(
-                  itemCount: page.content.length,
-                  separatorBuilder: (context, index) =>
-                      SizedBox(height: compact ? 6 : 8),
-                  itemBuilder: (context, i) {
-                    return _GrzybobranieTile(
-                      item: page.content[i],
-                      compact: compact,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final tileWidth =
+                        (constraints.maxWidth -
+                                8 -
+                                _filterButtonWidth -
+                                8 -
+                                searchButtonWidth)
+                            .clamp(0.0, constraints.maxWidth);
+                    return ListView.separated(
+                      itemCount: page.content.length,
+                      separatorBuilder: (context, index) =>
+                          SizedBox(height: compact ? 6 : 8),
+                      itemBuilder: (context, i) {
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox(
+                            width: tileWidth,
+                            child: _GrzybobranieTile(
+                              item: page.content[i],
+                              compact: compact,
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
                 ),
@@ -273,60 +230,34 @@ class _GrzybobraniaListPageState extends ConsumerState<GrzybobraniaListPage> {
   }
 }
 
-class _StatusFilterButton extends StatelessWidget {
-  const _StatusFilterButton({
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final Set<GrzybobranieStatus> selected;
-  final VoidCallback onPressed;
+class _GrzybobraniaFiltersMenu extends ConsumerWidget {
+  const _GrzybobraniaFiltersMenu();
 
   @override
-  Widget build(BuildContext context) {
-    final cream = OnlyShroomsTheme.cream;
-    final label = selected.isEmpty
-        ? 'Statusy: brak'
-        : selected.length == GrzybobranieStatus.values.length
-            ? 'Statusy: wszystkie'
-            : 'Statusy: ${selected.length} wybrane';
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(grzybobraniaControllerProvider);
+    final notifier = ref.read(grzybobraniaControllerProvider.notifier);
 
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(Icons.filter_list, color: cream, size: 20),
-      label: Text(label, style: TextStyle(color: cream)),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: cream,
-        side: BorderSide(color: cream.withValues(alpha: 0.55)),
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      ),
-    );
-  }
-}
-
-class _StatusFilterChips extends StatelessWidget {
-  const _StatusFilterChips({
-    required this.selected,
-    required this.onToggle,
-  });
-
-  final Set<GrzybobranieStatus> selected;
-  final ValueChanged<GrzybobranieStatus> onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 4,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(8, 4, 8, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Filtruj statusy',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
         for (final status in GrzybobranieStatus.values)
-          FilterChip(
-            label: Text(status.label),
-            selected: selected.contains(status),
-            visualDensity: VisualDensity.compact,
-            backgroundColor: OnlyShroomsTheme.inactiveFilterBackground,
-            onSelected: (_) => onToggle(status),
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(status.label),
+            value: controller.selectedStatuses.contains(status),
+            onChanged: (_) => notifier.toggleStatusFilter(status),
           ),
       ],
     );
@@ -366,7 +297,8 @@ class _GrzybobranieTile extends StatelessWidget {
               ),
           ],
         ),
-        isThreeLine: !compact &&
+        isThreeLine:
+            !compact &&
             item.lokalizacja != null &&
             (item.dataOd != null || item.dataDo != null),
         trailing: status == null

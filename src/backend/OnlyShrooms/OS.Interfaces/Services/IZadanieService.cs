@@ -6,6 +6,12 @@ public interface IZadanieService
 {
     Task<IReadOnlyList<Zadanie>> GetAllAsync(CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Zadanie>> GetFilteredAsync(
+        int userId,
+        bool assignedToMe,
+        bool createdByMe,
+        CancellationToken cancellationToken = default);
+
     Task<Zadanie?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
     Task<Zadanie> CreateAsync(Zadanie zadanie, CancellationToken cancellationToken = default);
@@ -14,5 +20,7 @@ public interface IZadanieService
         int id,
         Zadanie zadanie,
         CancellationToken cancellationToken = default,
-        bool updateGrzybobranieId = true);
+        bool updateGrzybobranieId = true,
+        bool updateAssignedToId = true,
+        int? authorizedCreatedById = null);
 }

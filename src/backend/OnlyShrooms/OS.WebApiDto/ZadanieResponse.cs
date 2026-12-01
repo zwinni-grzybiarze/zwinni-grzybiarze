@@ -13,5 +13,9 @@ public class ZadanieResponse
 
     public int? GrzybobranieId { get; set; }
 
+    public int? CreatedById { get; set; }
+
+    public int? AssignedToId { get; set; }
+
     public ZadanieStatusDto Status { get; set; }
 }

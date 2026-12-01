@@ -9,6 +9,10 @@ internal sealed class GrzybiarzService(IGrzybiarzRepository repository) : IGrzyb
 {
     public const string EmailVerifiedClaimType = "email_verified";
 
+    public Task<IReadOnlyList<Grzybiarz>> GetAllAsync(
+        CancellationToken cancellationToken = default)
+        => repository.GetAllAsync(cancellationToken);
+
     public async Task<Grzybiarz> AddAsync(ClaimsPrincipal userIdentity, CancellationToken cancellationToken = default)
     {
         var email = userIdentity.FindFirst(ClaimTypes.Email)?.Value?.Trim().ToLowerInvariant() ?? string.Empty;

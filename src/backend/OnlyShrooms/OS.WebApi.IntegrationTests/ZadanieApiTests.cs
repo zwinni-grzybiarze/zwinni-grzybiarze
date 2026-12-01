@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using OS.Interfaces.Repositories;
+using OS.Model;
 
 namespace OS.WebApi.IntegrationTests;
 
@@ -8,7 +11,9 @@ namespace OS.WebApi.IntegrationTests;
 public sealed class ZadanieApiTests
 {
     private static ApiFactory _factory = null!;
+    private ApiFactory.AuthenticatedApiFactory _authenticatedFactory = null!;
     private HttpClient _client = null!;
+    private int _defaultCreatorId;
 
     [ClassInitialize]
     public static void ClassInitialize(TestContext _) => _factory = new ApiFactory();
@@ -17,10 +22,21 @@ public sealed class ZadanieApiTests
     public static void ClassCleanup() => _factory.Dispose();
 
     [TestInitialize]
-    public void Initialize() => _client = _factory.CreateClient();
+    public async Task Initialize()
+    {
+        _authenticatedFactory = _factory.CreateAuthenticatedFactory("default@example.test");
+        _client = _authenticatedFactory.CreateClient();
+        _defaultCreatorId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            "default@example.test");
+    }
 
     [TestCleanup]
-    public void Cleanup() => _client.Dispose();
+    public void Cleanup()
+    {
+        _client.Dispose();
+        _authenticatedFactory.Dispose();
+    }
 
     private static object ValidRequest(string nazwa = "Podgrzybki", string status = "OTWARTE") => new
     {
@@ -67,6 +83,22 @@ public sealed class ZadanieApiTests
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
+    private static async Task<int> CreateGrzybiarzAsync(
+        IServiceProvider services,
+        string email)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IGrzybiarzRepository>();
+        var created = await repository.AddAsync(new Grzybiarz
+        {
+            Email = email,
+            Imie = "Test",
+            Nazwisko = "User",
+            EmailConfirmed = true,
+        });
+        return created.Id;
+    }
+
     [TestMethod]
     public async Task Post_CreatesAndReturnsBody()
     {
@@ -79,6 +111,55 @@ public sealed class ZadanieApiTests
         Assert.EndsWith($"/api/zadania/{id}", response.Headers.Location!.ToString());
         Assert.AreEqual("Podgrzybki", body.GetProperty("nazwa").GetString());
         Assert.AreEqual("Otwarte", body.GetProperty("status").GetString());
+        Assert.AreEqual(_defaultCreatorId, body.GetProperty("createdById").GetInt32());
+    }
+
+    [TestMethod]
+    public async Task Post_WithoutEmailClaim_ReturnsForbidden()
+    {
+        using var factory = _factory.CreateAuthenticatedFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/zadania", ValidRequest());
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Post_WithEmailWithoutRegisteredProfile_ReturnsForbidden()
+    {
+        using var factory = _factory.CreateAuthenticatedFactory("unknown@example.test");
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/zadania", ValidRequest());
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Post_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        using var anonymousClient = _factory.CreateClient();
+
+        var response = await anonymousClient.PostAsJsonAsync("/api/zadania", ValidRequest());
+
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Put_WithoutAuthentication_ReturnsUnauthorizedAndDoesNotChangeTask()
+    {
+        var created = await CreateAsync();
+        var id = created.GetProperty("zadanieId").GetInt32();
+        using var anonymousClient = _factory.CreateClient();
+
+        var response = await anonymousClient.PutAsJsonAsync(
+            $"/api/zadania/{id}",
+            ValidRequest("Nieuprawniona zmiana"));
+
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        var unchanged = await _client.GetFromJsonAsync<JsonElement>($"/api/zadania/{id}");
+        Assert.AreEqual("Podgrzybki", unchanged.GetProperty("nazwa").GetString());
     }
 
     [TestMethod]
@@ -107,6 +188,104 @@ public sealed class ZadanieApiTests
     }
 
     [TestMethod]
+    public async Task Post_WithUnknownAssignedToId_Returns400()
+    {
+        var response = await _client.PostAsJsonAsync(
+            "/api/zadania",
+            new
+            {
+                nazwa = "Zadanie z nieznanym grzybiarzem",
+                status = "OTWARTE",
+                assignedToId = int.MaxValue,
+            });
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Post_WithAssignedToId_ReturnsAssignment()
+    {
+        var assignedToId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            "assigned-to@example.test");
+        var response = await _client.PostAsJsonAsync(
+            "/api/zadania",
+            new
+            {
+                nazwa = "Przypisane zadanie",
+                status = "OTWARTE",
+                assignedToId,
+            });
+
+        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.AreEqual(assignedToId, created.GetProperty("assignedToId").GetInt32());
+    }
+
+    [TestMethod]
+    public async Task Post_WithAuthenticatedUser_SetsCreatedById()
+    {
+        const string email = "creator@example.test";
+        using var factory = _factory.CreateAuthenticatedFactory(email);
+        using var client = factory.CreateClient();
+        var creatorId = await CreateGrzybiarzAsync(factory.Services, email);
+
+        var response = await client.PostAsJsonAsync("/api/zadania", ValidRequest());
+
+        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.AreEqual(creatorId, created.GetProperty("createdById").GetInt32());
+    }
+
+    [TestMethod]
+    public async Task Put_OwnedTaskByCreator_ReturnsOk()
+    {
+        const string email = "owner@example.test";
+        using var factory = _factory.CreateAuthenticatedFactory(email);
+        using var client = factory.CreateClient();
+        await CreateGrzybiarzAsync(factory.Services, email);
+
+        var create = await client.PostAsJsonAsync("/api/zadania", ValidRequest());
+        Assert.AreEqual(HttpStatusCode.Created, create.StatusCode);
+        var created = await create.Content.ReadFromJsonAsync<JsonElement>();
+        var id = created.GetProperty("zadanieId").GetInt32();
+
+        var update = await client.PutAsJsonAsync(
+            $"/api/zadania/{id}",
+            ValidRequest("Zmiana właściciela"));
+
+        Assert.AreEqual(HttpStatusCode.OK, update.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Put_OwnedTaskByAnotherUser_ReturnsForbiddenAndDoesNotChangeTask()
+    {
+        const string ownerEmail = "owner-only@example.test";
+        const string callerEmail = "other-user@example.test";
+        using var factory = _factory.CreateAuthenticatedFactory(callerEmail);
+        using var client = factory.CreateClient();
+        var ownerId = await CreateGrzybiarzAsync(factory.Services, ownerEmail);
+        await CreateGrzybiarzAsync(factory.Services, callerEmail);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IZadanieRepository>();
+        var task = await repository.AddAsync(new Zadanie
+        {
+            Nazwa = "Chronione zadanie",
+            Status = ZadanieStatus.Otwarte,
+            CreatedById = ownerId,
+        });
+
+        var update = await client.PutAsJsonAsync(
+            $"/api/zadania/{task.Id}",
+            ValidRequest("Nieuprawniona zmiana"));
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, update.StatusCode);
+        var unchanged = await client.GetFromJsonAsync<JsonElement>($"/api/zadania/{task.Id}");
+        Assert.AreEqual("Chronione zadanie", unchanged.GetProperty("nazwa").GetString());
+    }
+
+    [TestMethod]
     public async Task Put_WithoutGrzybobranieId_PreservesExistingLink()
     {
         var grzybobranieId = await CreateGrzybobranieAsync("Wyprawa zachowaj");
@@ -121,6 +300,23 @@ public sealed class ZadanieApiTests
     }
 
     [TestMethod]
+    public async Task Put_WithArchivedStatus_UnlinksExistingGrzybobranie()
+    {
+        var grzybobranieId = await CreateGrzybobranieAsync("Wyprawa archiwizuj");
+        var created = await CreateLinkedZadanieAsync(grzybobranieId);
+        var id = created.GetProperty("zadanieId").GetInt32();
+
+        var update = await _client.PutAsJsonAsync(
+            $"/api/zadania/{id}",
+            new { nazwa = "Zarchiwizowane zadanie", status = "ZARCHIWIZOWANE" });
+
+        Assert.AreEqual(HttpStatusCode.OK, update.StatusCode);
+        var updated = await update.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.AreEqual("Zarchiwizowane", updated.GetProperty("status").GetString());
+        Assert.AreEqual(JsonValueKind.Null, updated.GetProperty("grzybobranieId").ValueKind);
+    }
+
+    [TestMethod]
     public async Task Put_WithNullGrzybobranieId_UnlinksTask()
     {
         var grzybobranieId = await CreateGrzybobranieAsync("Wyprawa odłącz");
@@ -132,6 +328,74 @@ public sealed class ZadanieApiTests
         Assert.AreEqual(HttpStatusCode.OK, update.StatusCode);
         var updated = await update.Content.ReadFromJsonAsync<JsonElement>();
         Assert.AreEqual(JsonValueKind.Null, updated.GetProperty("grzybobranieId").ValueKind);
+    }
+
+    [TestMethod]
+    public async Task Put_WithoutAssignedToId_PreservesExistingAssignment()
+    {
+        var assignedToId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            "preserve-assignment@example.test");
+        var created = await _client.PostAsJsonAsync(
+            "/api/zadania",
+            new { nazwa = "Przypisane zadanie", status = "OTWARTE", assignedToId });
+        var createdBody = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = createdBody.GetProperty("zadanieId").GetInt32();
+
+        var update = await _client.PutAsJsonAsync(
+            $"/api/zadania/{id}",
+            new { nazwa = "Zmienione zadanie", status = "OTWARTE" });
+
+        Assert.AreEqual(HttpStatusCode.OK, update.StatusCode);
+        var updated = await update.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.AreEqual(assignedToId, updated.GetProperty("assignedToId").GetInt32());
+    }
+
+    [TestMethod]
+    public async Task Put_WithNullAssignedToId_ClearsAssignment()
+    {
+        var assignedToId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            "clear-assignment@example.test");
+        var created = await _client.PostAsJsonAsync(
+            "/api/zadania",
+            new { nazwa = "Przypisane zadanie", status = "OTWARTE", assignedToId });
+        var createdBody = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = createdBody.GetProperty("zadanieId").GetInt32();
+
+        var update = await _client.PutAsJsonAsync(
+            $"/api/zadania/{id}",
+            new { nazwa = "Odłączone zadanie", status = "OTWARTE", assignedToId = (int?)null });
+
+        Assert.AreEqual(HttpStatusCode.OK, update.StatusCode);
+        var updated = await update.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.AreEqual(JsonValueKind.Null, updated.GetProperty("assignedToId").ValueKind);
+    }
+
+    [TestMethod]
+    public async Task Put_WithUnknownAssignedToId_Returns400AndPreservesAssignment()
+    {
+        var assignedToId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            "invalid-assignment@example.test");
+        var created = await _client.PostAsJsonAsync(
+            "/api/zadania",
+            new { nazwa = "Przypisane zadanie", status = "OTWARTE", assignedToId });
+        var createdBody = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = createdBody.GetProperty("zadanieId").GetInt32();
+
+        var update = await _client.PutAsJsonAsync(
+            $"/api/zadania/{id}",
+            new
+            {
+                nazwa = "Błędna zmiana",
+                status = "OTWARTE",
+                assignedToId = int.MaxValue,
+            });
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, update.StatusCode);
+        var unchanged = await _client.GetFromJsonAsync<JsonElement>($"/api/zadania/{id}");
+        Assert.AreEqual(assignedToId, unchanged.GetProperty("assignedToId").GetInt32());
     }
 
     [TestMethod]
@@ -183,6 +447,28 @@ public sealed class ZadanieApiTests
     }
 
     [TestMethod]
+    public async Task Get_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        using var anonymousClient = _factory.CreateClient();
+
+        var response = await anonymousClient.GetAsync("/api/zadania");
+
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task GetById_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        var created = await CreateAsync();
+        var id = created.GetProperty("zadanieId").GetInt32();
+        using var anonymousClient = _factory.CreateClient();
+
+        var response = await anonymousClient.GetAsync($"/api/zadania/{id}");
+
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [TestMethod]
     public async Task GetAll_ReturnsPlainArrayContainingCreatedItem()
     {
         var created = await CreateAsync(ValidRequest("Lista"));
@@ -192,6 +478,70 @@ public sealed class ZadanieApiTests
 
         Assert.AreEqual(JsonValueKind.Array, list.ValueKind);
         Assert.IsTrue(list.EnumerateArray().Any(i => i.GetProperty("zadanieId").GetInt32() == id));
+    }
+
+    [TestMethod]
+    public async Task Get_FiltersByCreatorAndAssigneeFromAuthenticatedUser()
+    {
+        var otherUserId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            "other-task-user@example.test");
+        await using var scope = _authenticatedFactory.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IZadanieRepository>();
+
+        await repository.AddAsync(new Zadanie
+        {
+            Nazwa = "Utworzone przeze mnie",
+            CreatedById = _defaultCreatorId,
+            Status = ZadanieStatus.Otwarte,
+        });
+        await repository.AddAsync(new Zadanie
+        {
+            Nazwa = "Przypisane do mnie",
+            CreatedById = otherUserId,
+            AssignedToId = _defaultCreatorId,
+            Status = ZadanieStatus.Otwarte,
+        });
+        await repository.AddAsync(new Zadanie
+        {
+            Nazwa = "Cudze zadanie",
+            CreatedById = otherUserId,
+            AssignedToId = otherUserId,
+            Status = ZadanieStatus.Otwarte,
+        });
+
+        var assignedOnly = await _client.GetFromJsonAsync<JsonElement>(
+            "/api/zadania?assignedToMe=true&createdByMe=false");
+        var createdOnly = await _client.GetFromJsonAsync<JsonElement>(
+            "/api/zadania?assignedToMe=false&createdByMe=true");
+        var both = await _client.GetFromJsonAsync<JsonElement>("/api/zadania");
+
+        CollectionAssert.AreEqual(
+            new[] { "Przypisane do mnie" },
+            assignedOnly.EnumerateArray()
+                .Select(task => task.GetProperty("nazwa").GetString())
+                .ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "Utworzone przeze mnie" },
+            createdOnly.EnumerateArray()
+                .Select(task => task.GetProperty("nazwa").GetString())
+                .ToArray());
+        CollectionAssert.AreEquivalent(
+            new[] { "Utworzone przeze mnie", "Przypisane do mnie" },
+            both.EnumerateArray()
+                .Select(task => task.GetProperty("nazwa").GetString())
+                .ToArray());
+    }
+
+    [TestMethod]
+    public async Task Get_WithEmailWithoutRegisteredProfile_ReturnsForbidden()
+    {
+        using var factory = _factory.CreateAuthenticatedFactory("unknown-get@example.test");
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/zadania");
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [TestMethod]

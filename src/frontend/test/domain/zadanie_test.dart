@@ -13,6 +13,8 @@ void main() {
         'opis': 'Duży kosz',
         'grzybobranieId': 34,
         'status': 'OTWARTE',
+        'createdById': 7,
+        'assignedToId': 8,
         'czlonkowie': [
           {'grzybiarzId': 'u1', 'imie': 'Ada', 'nazwisko': 'Las'},
         ],
@@ -24,6 +26,8 @@ void main() {
       expect(zadanie.opis, 'Duży kosz');
       expect(zadanie.grzybobranieId, '34');
       expect(zadanie.status, ZadanieStatus.otwarte);
+      expect(zadanie.createdById, '7');
+      expect(zadanie.assignedToId, '8');
       expect(zadanie.czlonkowie.single.displayName, 'Ada Las');
       expect(zadanie.getField<bool>('custom'), isTrue);
     },
@@ -66,6 +70,8 @@ void main() {
 
       expect(unlinkedJson.containsKey('grzybobranieId'), isTrue);
       expect(unlinkedJson['grzybobranieId'], isNull);
+      expect(unlinkedJson.containsKey('assignedToId'), isTrue);
+      expect(unlinkedJson['assignedToId'], isNull);
       expect(unlinkedJson.containsKey('opis'), isFalse);
       expect(linkedJson['grzybobranieId'], 23);
       expect(linkedJson['status'], 'ZAMKNIĘTE');
@@ -91,6 +97,14 @@ void main() {
       expect(updated.getField<int>('missing'), isNull);
     },
   );
+
+  test('copyWith can clear an assigned grzybiarz', () {
+    const assigned = Zadanie(id: '1', nazwa: 'Zadanie', assignedToId: '7');
+
+    final unassigned = assigned.copyWith(clearAssignedTo: true);
+
+    expect(unassigned.assignedToId, isNull);
+  });
 
   test('toJson serializes members', () {
     const member = Grzybiarz(id: 'u1', imie: 'Jan', nazwisko: 'Las');

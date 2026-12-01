@@ -10,5 +10,9 @@ public class ZadanieEntity
 
     public int? GrzybobranieId { get; set; }
 
+    public int? CreatedById { get; set; }
+
+    public int? AssignedToId { get; set; }
+
     public ZadanieStatus Status { get; set; }
 }

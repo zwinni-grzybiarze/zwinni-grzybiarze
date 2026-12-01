@@ -6,10 +6,18 @@ namespace OS.Services;
 
 internal sealed class ZadanieService(
     IZadanieRepository repository,
-    IGrzybobranieRepository grzybobranieRepository) : IZadanieService
+    IGrzybobranieRepository grzybobranieRepository,
+    IGrzybiarzRepository grzybiarzRepository) : IZadanieService
 {
     public Task<IReadOnlyList<Zadanie>> GetAllAsync(CancellationToken cancellationToken = default)
         => repository.GetAllAsync(cancellationToken);
+
+    public Task<IReadOnlyList<Zadanie>> GetFilteredAsync(
+        int userId,
+        bool assignedToMe,
+        bool createdByMe,
+        CancellationToken cancellationToken = default)
+        => repository.GetFilteredAsync(userId, assignedToMe, createdByMe, cancellationToken);
 
     public Task<Zadanie?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         => repository.GetByIdAsync(id, cancellationToken);
@@ -18,7 +26,9 @@ internal sealed class ZadanieService(
     {
         var normalized = Normalize(zadanie);
         normalized.Id = 0;
+        await ValidateCreatedByAsync(normalized.CreatedById, cancellationToken);
         await ValidateGrzybobranieAsync(normalized.GrzybobranieId, cancellationToken);
+        await ValidateAssignedToAsync(normalized.AssignedToId, cancellationToken);
 
         return await repository.AddAsync(normalized, cancellationToken);
     }
@@ -27,17 +37,43 @@ internal sealed class ZadanieService(
         int id,
         Zadanie zadanie,
         CancellationToken cancellationToken = default,
-        bool updateGrzybobranieId = true)
+        bool updateGrzybobranieId = true,
+        bool updateAssignedToId = true,
+        int? authorizedCreatedById = null)
     {
+        var existing = await repository.GetByIdAsync(id, cancellationToken);
+        if (existing is null)
+        {
+            return null;
+        }
+        if (existing.CreatedById is int createdById
+            && createdById != authorizedCreatedById)
+        {
+            throw new ForbiddenException("You are not allowed to edit this task.");
+        }
+
         var normalized = Normalize(zadanie);
         normalized.Id = id;
+
+        if (normalized.Status == ZadanieStatus.Zarchiwizowane)
+        {
+            normalized.GrzybobranieId = null;
+            updateGrzybobranieId = true;
+        }
 
         if (updateGrzybobranieId)
         {
             await ValidateGrzybobranieAsync(normalized.GrzybobranieId, cancellationToken);
         }
 
-        return await repository.UpdateAsync(normalized, cancellationToken, updateGrzybobranieId);
+        await ValidateAssignedToAsync(normalized.AssignedToId, cancellationToken);
+
+        return await repository.UpdateAsync(
+            normalized,
+            cancellationToken,
+            updateGrzybobranieId,
+            updateAssignedToId,
+            authorizedCreatedById);
     }
 
     private async Task ValidateGrzybobranieAsync(int? grzybobranieId, CancellationToken cancellationToken)
@@ -50,6 +86,32 @@ internal sealed class ZadanieService(
         if (await grzybobranieRepository.GetByIdAsync(id, cancellationToken) is null)
         {
             throw new ValidationFailedException($"Grzybobranie {id} does not exist.");
+        }
+    }
+
+    private async Task ValidateAssignedToAsync(int? assignedToId, CancellationToken cancellationToken)
+    {
+        if (assignedToId is not int id)
+        {
+            return;
+        }
+
+        if (await grzybiarzRepository.GetByIdAsync(id, cancellationToken) is null)
+        {
+            throw new ValidationFailedException($"Grzybiarz {id} does not exist.");
+        }
+    }
+
+    private async Task ValidateCreatedByAsync(int? createdById, CancellationToken cancellationToken)
+    {
+        if (createdById is not int id)
+        {
+            throw new ValidationFailedException("CreatedById is required.");
+        }
+
+        if (await grzybiarzRepository.GetByIdAsync(id, cancellationToken) is null)
+        {
+            throw new ValidationFailedException($"Grzybiarz {id} does not exist.");
         }
     }
 
@@ -69,6 +131,8 @@ internal sealed class ZadanieService(
             Nazwa = nazwa,
             Opis = string.IsNullOrEmpty(opis) ? null : opis,
             GrzybobranieId = source.GrzybobranieId,
+            CreatedById = source.CreatedById,
+            AssignedToId = source.AssignedToId,
             Status = source.Status,
         };
     }

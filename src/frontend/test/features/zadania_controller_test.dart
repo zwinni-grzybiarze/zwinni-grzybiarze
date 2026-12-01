@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:onlyshrooms/core/page_response.dart';
 import 'package:onlyshrooms/data/zadanie/zadanie_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
+import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
@@ -39,6 +40,23 @@ void main() {
     expect(controller.page!.content.single.id, '6');
   });
 
+  test('loadList waits until authentication is ready', () async {
+    var authReady = false;
+    final deferredController = ZadaniaController(repository, () => authReady);
+    addTearDown(deferredController.dispose);
+
+    await deferredController.loadList();
+
+    expect(deferredController.loading, isTrue);
+    expect(repository.listCalls, 0);
+
+    authReady = true;
+    await deferredController.loadList();
+
+    expect(deferredController.loading, isFalse);
+    expect(repository.listCalls, 1);
+  });
+
   test('loadDetail stores a task and handles missing tasks', () async {
     await controller.loadDetail('1');
     expect(controller.selected?.id, '1');
@@ -50,6 +68,27 @@ void main() {
     expect(controller.detailLoading, isFalse);
     expect(controller.error, isNull);
   });
+
+  test(
+    'status filters default to open and closed and can be toggled',
+    () async {
+      expect(controller.selectedStatuses, {
+        ZadanieStatus.otwarte,
+        ZadanieStatus.zamkniete,
+      });
+
+      await controller.toggleStatusFilter(ZadanieStatus.zarchiwizowane);
+
+      expect(controller.selectedStatuses, ZadanieStatus.values.toSet());
+
+      await controller.toggleStatusFilter(ZadanieStatus.otwarte);
+
+      expect(controller.selectedStatuses, {
+        ZadanieStatus.zamkniete,
+        ZadanieStatus.zarchiwizowane,
+      });
+    },
+  );
 
   test('loadDetail reports repository failures', () async {
     repository.failGetById = true;
@@ -111,6 +150,7 @@ class _FakeZadanieRepository implements ZadanieRepository {
   String? lastQuery;
   int? lastPage;
   int? lastSize;
+  int listCalls = 0;
   int createCalls = 0;
   int updateCalls = 0;
   bool failGetById = false;
@@ -123,7 +163,11 @@ class _FakeZadanieRepository implements ZadanieRepository {
     int page = 0,
     int size = 10,
     String? sort,
+    bool assignedToMe = true,
+    bool createdByMe = true,
+    Set<ZadanieStatus>? statuses,
   }) async {
+    listCalls++;
     lastQuery = nazwa;
     lastPage = page;
     lastSize = size;
