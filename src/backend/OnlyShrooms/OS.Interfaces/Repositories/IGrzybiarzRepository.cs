@@ -5,7 +5,6 @@ namespace OS.Interfaces.Repositories;
 public interface IGrzybiarzRepository
 {
     Task<IReadOnlyList<Grzybiarz>> GetAllAsync(CancellationToken cancellationToken = default);
-    Task<Grzybiarz?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
     Task<Grzybiarz?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
     Task<Grzybiarz?> GetByGoogleSubjectAsync(string googleSubject, CancellationToken cancellationToken = default);
     Task<Grzybiarz?> GetByIdAsync(int id, CancellationToken cancellationToken = default);

@@ -22,17 +22,6 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
         return entities.Select(GrzybiarzMapper.ToModel).ToList();
     }
 
-    public async Task<Grzybiarz?> GetByIdAsync(
-        int id,
-        CancellationToken cancellationToken = default)
-    {
-        var entity = await context.Grzybiarze
-            .AsNoTracking()
-            .SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
-
-        return entity is null ? null : GrzybiarzMapper.ToModel(entity);
-    }
-
     public async Task<Grzybiarz> AddAsync(
         Grzybiarz grzybiarz,
         CancellationToken cancellationToken = default)

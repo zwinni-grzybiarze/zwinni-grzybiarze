@@ -92,7 +92,12 @@ public class ApiFactory : WebApplicationFactory<Program>
                     options.DefaultScheme = TestAuthScheme;
                 });
 
-                services.AddAuthorization();
+                services.AddAuthorization(options =>
+                {
+                    options.FallbackPolicy = new AuthorizationPolicyBuilder(TestAuthScheme)
+                        .RequireAuthenticatedUser()
+                        .Build();
+                });
             });
         }
 

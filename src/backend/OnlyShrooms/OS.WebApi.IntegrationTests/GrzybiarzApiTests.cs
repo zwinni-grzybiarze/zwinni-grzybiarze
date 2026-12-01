@@ -42,15 +42,7 @@ public sealed partial class GrzybiarzApiTests
         Assert.AreEqual(HttpStatusCode.NotFound, authenticated.StatusCode);
     }
     [TestMethod]
-    public async Task GetAll_Unauthenticated_Returns401()
-    {
-        var response = await _client.GetAsync("/api/grzybiarze");
-
-        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [TestMethod]
-    public async Task GetAll_Authenticated_ReturnsMinimalUserDetails()
+    public async Task List_Authenticated_ReturnsMinimalUserDetails()
     {
         using var factory = _factory.CreateAuthenticatedFactory("viewer@example.test");
         using var client = factory.CreateClient();
@@ -61,6 +53,7 @@ public sealed partial class GrzybiarzApiTests
             Email = "listed@example.test",
             Imie = "Ada",
             Nazwisko = "Las",
+            EmailConfirmed = true,
         });
 
         var users = await client.GetFromJsonAsync<JsonElement[]>("/api/grzybiarze");

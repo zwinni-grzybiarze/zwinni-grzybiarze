@@ -94,6 +94,7 @@ public sealed class ZadanieApiTests
             Email = email,
             Imie = "Test",
             Nazwisko = "User",
+            EmailConfirmed = true,
         });
         return created.Id;
     }

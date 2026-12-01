@@ -14,4 +14,15 @@ class HttpGrzybiarzRepository implements GrzybiarzRepository {
         .map((item) => Grzybiarz.fromJson(item as Map<String, dynamic>))
         .toList();
   }
+
+  @override
+  Future<Grzybiarz> getById(String id) async {
+    final response =
+        await _dio.get<Map<String, dynamic>>('/api/grzybiarze/$id');
+    final data = response.data;
+    if (data == null) {
+      throw StateError('Nie znaleziono użytkownika.');
+    }
+    return Grzybiarz.fromJson(data);
+  }
 }

@@ -160,6 +160,32 @@ class _TestAuthRepository implements AuthRepository {
   Future<void> completeGoogleLogin(String token, {String? email}) async {}
 
   @override
+  Future<void> registerWithEmail({
+    required String email,
+    required String password,
+    required String imie,
+    required String nazwisko,
+  }) async {}
+
+  @override
+  Future<void> confirmEmail(String token) async {}
+
+  @override
+  Future<void> loginWithEmail({
+    required String email,
+    required String password,
+  }) async {}
+
+  @override
+  Future<void> requestPasswordReset(String email) async {}
+
+  @override
+  Future<void> resetPassword({
+    required String token,
+    required String newPassword,
+  }) async {}
+
+  @override
   Future<void> signOut() async {}
 
   @override
