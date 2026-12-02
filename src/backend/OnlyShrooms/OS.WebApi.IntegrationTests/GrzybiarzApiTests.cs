@@ -99,13 +99,13 @@ public sealed partial class GrzybiarzApiTests
     }
 
     [TestMethod]
-    public async Task GetMe_AuthenticatedButNoEmailClaim_Returns401()
+    public async Task GetMe_AuthenticatedButNoEmailClaim_Returns404()
     {
         using var authClient = _factory.CreateAuthenticatedClient(email: null);
 
         var response = await authClient.GetAsync("/api/grzybiarze/me");
 
-        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [TestMethod]

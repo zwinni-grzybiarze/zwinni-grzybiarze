@@ -79,4 +79,3 @@ flutter run -d web-server --web-port 5173 --dart-define=API_BASE=http://localhos
 
 Nothing to register beyond `http://localhost:8080/signin-google`. The login always starts at and returns to the backend on
 port 8080, and only the final redirect to the frontend differs between scenarios.
-

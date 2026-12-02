@@ -12,6 +12,82 @@ internal sealed class ZadanieService(
     public Task<IReadOnlyList<Zadanie>> GetAllAsync(CancellationToken cancellationToken = default)
         => repository.GetAllAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Zadanie>> GetAllAsync(UserContext user, CancellationToken cancellationToken = default)
+    {
+        var all = await repository.GetAllAsync(cancellationToken);
+        var visible = new List<Zadanie>();
+        foreach (var task in all)
+            if (await CanViewAsync(task, user, cancellationToken))
+                visible.Add(task);
+        return visible;
+    }
+
+    public async Task<Zadanie?> GetByIdAsync(int id, UserContext user, CancellationToken cancellationToken = default)
+    {
+        var task = await repository.GetByIdAsync(id, cancellationToken);
+        return task is not null && await CanViewAsync(task, user, cancellationToken) ? task : null;
+    }
+
+    public async Task<Zadanie> CreateAsync(Zadanie zadanie, UserContext user, CancellationToken cancellationToken = default)
+    {
+        var newTask = new Zadanie
+        {
+            Nazwa = zadanie.Nazwa,
+            Opis = zadanie.Opis,
+            GrzybobranieId = zadanie.GrzybobranieId,
+            AssignedToId = zadanie.AssignedToId,
+            CreatedById = user.UserId,
+            Status = zadanie.Status,
+        };
+        if (newTask.GrzybobranieId is int eventId
+            && await grzybobranieRepository.GetByIdAsync(eventId, cancellationToken) is null)
+            throw new ValidationFailedException($"Grzybobranie {eventId} nie istnieje.");
+        if (newTask.GrzybobranieId is int eventIdForMembership
+            && user.Rola != RolaUzytkownika.Admin
+            && !await grzybobranieRepository.IsMemberAsync(eventIdForMembership, user.UserId, cancellationToken))
+            throw new ForbiddenException("Tylko uczestnik grzybobrania może dodawać do niego zadania.");
+        return await CreateAsync(newTask, cancellationToken);
+    }
+
+    public async Task<Zadanie?> UpdateAsync(int id, Zadanie zadanie, UserContext user, CancellationToken cancellationToken = default, bool updateGrzybobranieId = true, bool updateAssignedToId = true)
+    {
+        var existing = await repository.GetByIdAsync(id, cancellationToken);
+        if (existing is null)
+            return null;
+        if (!await CanManageAsync(existing, user, cancellationToken))
+            throw new ForbiddenException("Nie masz uprawnień do edycji tego zadania.");
+        if (updateGrzybobranieId && zadanie.GrzybobranieId is int targetEvent)
+        {
+            if (await grzybobranieRepository.GetByIdAsync(targetEvent, cancellationToken) is null)
+                throw new ValidationFailedException($"Grzybobranie {targetEvent} nie istnieje.");
+            if (user.Rola != RolaUzytkownika.Admin
+                && !await grzybobranieRepository.IsMemberAsync(targetEvent, user.UserId, cancellationToken))
+                throw new ForbiddenException("Tylko uczestnik grzybobrania może przypisywać do niego zadania.");
+        }
+        return await UpdateAsync(id, zadanie, cancellationToken,
+            updateGrzybobranieId,
+            updateAssignedToId,
+            authorizedCreatedById: existing.CreatedById);
+    }
+
+    private async Task<bool> CanViewAsync(Zadanie task, UserContext user, CancellationToken cancellationToken)
+    {
+        if (user.Rola == RolaUzytkownika.Admin)
+            return true;
+        if (task.GrzybobranieId is int eventId)
+            return await grzybobranieRepository.IsMemberAsync(eventId, user.UserId, cancellationToken);
+        return task.CreatedById == user.UserId || task.AssignedToId == user.UserId;
+    }
+
+    private async Task<bool> CanManageAsync(Zadanie task, UserContext user, CancellationToken cancellationToken)
+    {
+        if (user.Rola == RolaUzytkownika.Admin)
+            return true;
+        if (task.GrzybobranieId is int eventId)
+            return await grzybobranieRepository.IsMemberAsync(eventId, user.UserId, cancellationToken);
+        return task.CreatedById == user.UserId;
+    }
+
     public Task<IReadOnlyList<Zadanie>> GetFilteredAsync(
         int userId,
         bool assignedToMe,
@@ -57,7 +133,7 @@ internal sealed class ZadanieService(
 
         if (normalized.Status == ZadanieStatus.Zarchiwizowane)
         {
-            normalized.GrzybobranieId = null;
+            normalized.GrzybobranieId = existing.GrzybobranieId;
             updateGrzybobranieId = true;
         }
 

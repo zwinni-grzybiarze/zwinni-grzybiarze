@@ -80,6 +80,10 @@ class GrzybobraniaController extends ChangeNotifier {
     notifyListeners();
     try {
       selected = await _repo.getById(id);
+      if (selected != null) {
+        final members = await _repo.listCzlonkowie(id);
+        selected = selected!.copyWith(czlonkowie: members);
+      }
     } catch (e) {
       error = e.toString();
       selected = null;
@@ -135,8 +139,13 @@ class GrzybobraniaController extends ChangeNotifier {
     await loadDetail(grzybobranieId);
   }
 
-  Future<void> addMember(String grzybobranieId, Grzybiarz member) async {
-    await _repo.addCzlonnek(grzybobranieId, member);
+  Future<void> addMember(String grzybobranieId, Grzybiarz member, {required String rola}) async {
+    await _repo.addCzlonnek(grzybobranieId, member, rola: rola);
+    await loadDetail(grzybobranieId);
+  }
+
+  Future<void> updateMemberRole(String grzybobranieId, String userId, {required String rola}) async {
+    await _repo.updateCzlonnekRole(grzybobranieId, userId, rola: rola);
     await loadDetail(grzybobranieId);
   }
 

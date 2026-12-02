@@ -6,8 +6,11 @@ import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybobranie.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
+
 import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
+import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
+import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
@@ -54,6 +57,14 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
   Widget build(BuildContext context) {
     final ctrl = ref.watch(grzybobraniaControllerProvider);
     final g = ctrl.selected;
+    final me = ref.watch(authControllerProvider).user;
+    final canManageEvent =
+        g?.czlonkowie.any(
+          (member) => member.id == me?.id && member.rola == 'Organizator',
+        ) ==
+        true;
+    final canManageTasks =
+        g?.czlonkowie.any((member) => member.id == me?.id) == true;
     final compact = context.isCompact;
 
     return Scaffold(
@@ -72,7 +83,7 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          if (g != null && !g.isArchived) ...[
+          if (g != null && !g.isArchived && canManageEvent) ...[
             IconButton(
               tooltip: 'Edytuj',
               onPressed: () => context.push('/grzybobrania/${g.id}/edit'),
@@ -128,6 +139,7 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
               animation: _tabs,
               builder: (context, child) {
                 if (_tabs.index == 1) {
+                  if (!canManageTasks) return const SizedBox.shrink();
                   return compact
                       ? FloatingActionButton(
                           onPressed: () => _addZadanie(g.id),
@@ -141,6 +153,7 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
                         );
                 }
                 if (_tabs.index == 2) {
+                  if (!canManageEvent) return const SizedBox.shrink();
                   return compact
                       ? FloatingActionButton(
                           onPressed: () => _addMember(g.id),
@@ -187,55 +200,95 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
   }
 
   Future<void> _addMember(String grzybobranieId) async {
-    final imie = TextEditingController();
-    final nazwisko = TextEditingController();
-    final email = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Dodaj członka'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: imie,
-                decoration: const InputDecoration(labelText: 'Imię'),
+    try {
+      final users = await ref.read(grzybiarzRepositoryProvider).list();
+      final existing =
+          ref
+              .read(grzybobraniaControllerProvider)
+              .selected
+              ?.czlonkowie
+              .map((member) => member.id)
+              .toSet() ??
+          <String>{};
+      users.removeWhere((user) => existing.contains(user.id));
+      if (users.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Brak użytkowników do dodania.')),
+          );
+        }
+        return;
+      }
+      String selectedId = users.first.id;
+      String role = 'Grzybiarz';
+      final selected = await showDialog<Map<String, String>>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Dodaj uczestnika'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedId,
+                  decoration: const InputDecoration(labelText: 'Użytkownik'),
+                  items: users
+                      .map(
+                        (user) => DropdownMenuItem(
+                          value: user.id,
+                          child: Text(user.displayName),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => selectedId = value);
+                  },
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: role,
+                  decoration: const InputDecoration(labelText: 'Rola'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'Grzybiarz',
+                      child: Text('Grzybiarz'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Organizator',
+                      child: Text('Organizator'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => role = value);
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Anuluj'),
               ),
-              TextField(
-                controller: nazwisko,
-                decoration: const InputDecoration(labelText: 'Nazwisko'),
-              ),
-              TextField(
-                controller: email,
-                decoration: const InputDecoration(labelText: 'E-mail'),
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(ctx, {'id': selectedId, 'role': role}),
+                child: const Text('Dodaj'),
               ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Anuluj'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Dodaj'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    if (imie.text.trim().isEmpty || nazwisko.text.trim().isEmpty) return;
-    final member = Grzybiarz(
-      id: 'local-${DateTime.now().millisecondsSinceEpoch}',
-      imie: imie.text.trim(),
-      nazwisko: nazwisko.text.trim(),
-      email: email.text.trim().isEmpty ? null : email.text.trim(),
-    );
-    await ref
-        .read(grzybobraniaControllerProvider.notifier)
-        .addMember(grzybobranieId, member);
+      );
+      if (selected == null || !mounted) return;
+      final member = users.firstWhere((user) => user.id == selected['id']);
+      await ref
+          .read(grzybobraniaControllerProvider.notifier)
+          .addMember(grzybobranieId, member, rola: selected['role']!);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Nie udało się dodać uczestnika: $error')),
+        );
+      }
+    }
   }
 
   Future<void> _confirmDelete(Grzybobranie g) async {
@@ -412,6 +465,11 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
 
   @override
   Widget build(BuildContext context) {
+    final event = ref.watch(grzybobraniaControllerProvider).selected;
+    final me = ref.watch(authControllerProvider).user;
+    final canManageTasks =
+        event?.czlonkowie.any((member) => member.id == me?.id) == true;
+
     return AdaptivePage(
       padding: EdgeInsets.zero,
       child: Column(
@@ -455,18 +513,27 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                           subtitle: Text(
                             zadanie.status?.label ?? 'Bez statusu',
                           ),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: canManageTasks
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Edytuj zadanie',
+                                      icon: const Icon(Icons.edit_outlined),
+                                      onPressed: () =>
+                                          _openTask(context, zadanie),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Archiwizuj zadanie',
+                                      icon: const Icon(Icons.archive_outlined),
+                                      onPressed: () =>
+                                          _confirmArchive(context, zadanie),
+                                    ),
+                                  ],
+                                )
+                              : const Icon(Icons.chevron_right),
                           onTap: () async {
-                            final returnTo = Uri(
-                              path: '/grzybobrania/${widget.grzybobranieId}',
-                              queryParameters: {'tab': 'zadania'},
-                            ).toString();
-                            final taskLocation = Uri(
-                              path: '/zadania/${zadanie.id}',
-                              queryParameters: {'returnTo': returnTo},
-                            );
-                            await context.push(taskLocation.toString());
-                            if (mounted) await _loadZadania();
+                            await _openTask(context, zadanie);
                           },
                         ),
                       );
@@ -476,6 +543,54 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
         ],
       ),
     );
+  }
+
+  Future<void> _openTask(BuildContext context, Zadanie zadanie) async {
+    final returnTo = Uri(
+      path: '/grzybobrania/${widget.grzybobranieId}',
+      queryParameters: {'tab': 'zadania'},
+    ).toString();
+    final taskLocation = Uri(
+      path: '/zadania/${zadanie.id}',
+      queryParameters: {'returnTo': returnTo},
+    );
+    await context.push(taskLocation.toString());
+    if (mounted) await _loadZadania();
+  }
+
+  Future<void> _confirmArchive(BuildContext context, Zadanie zadanie) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Zarchiwizować zadanie?'),
+        content: Text('Zadanie „${zadanie.nazwa}” zostanie zarchiwizowane.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Anuluj'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Archiwizuj'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref
+          .read(grzybobraniaControllerProvider.notifier)
+          .removeZadanie(widget.grzybobranieId, zadanie.id);
+      if (mounted) await _loadZadania();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Nie udało się zarchiwizować zadania: $error'),
+          ),
+        );
+      }
+    }
   }
 }
 
@@ -488,7 +603,10 @@ class _MembersTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ctrl = ref.watch(grzybobraniaControllerProvider);
     final members = ctrl.selected?.czlonkowie ?? const [];
-    final readOnly = ctrl.selected?.isArchived == true;
+    final me = ref.watch(authControllerProvider).user;
+    final canManage = members.any(
+      (member) => member.id == me?.id && member.rola == 'Organizator',
+    );
     final compact = context.isCompact;
 
     return AdaptivePage(
@@ -516,19 +634,105 @@ class _MembersTab extends ConsumerWidget {
                       child: Text(m.imie.isNotEmpty ? m.imie[0] : '?'),
                     ),
                     title: Text(m.displayName),
-                    subtitle: Text(m.email ?? 'id: ${m.id}'),
-                    trailing: readOnly
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.person_remove_outlined),
-                            onPressed: () => ref
-                                .read(grzybobraniaControllerProvider.notifier)
-                                .removeMember(grzybobranieId, m.id),
-                          ),
+                    subtitle: Text(
+                      m.rola == 'Organizator' ? 'Organizator' : 'Grzybiarz',
+                    ),
+                    onTap: canManage && m.id != me?.id
+                        ? () => _manageMember(context, ref, m)
+                        : null,
+                    trailing: canManage && m.id != me?.id
+                        ? const Icon(Icons.more_vert)
+                        : null,
                   ),
                 );
               },
             ),
     );
+  }
+
+  Future<void> _manageMember(
+    BuildContext context,
+    WidgetRef ref,
+    Grzybiarz member,
+  ) async {
+    var role = member.rola;
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(member.displayName),
+          content: DropdownButtonFormField<String>(
+            initialValue: role,
+            decoration: const InputDecoration(labelText: 'Rola w grzybobraniu'),
+            items: const [
+              DropdownMenuItem(value: 'Grzybiarz', child: Text('Grzybiarz')),
+              DropdownMenuItem(
+                value: 'Organizator',
+                child: Text('Organizator'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) setDialogState(() => role = value);
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Anuluj'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'remove'),
+              child: const Text('Usuń z grzybobrania'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, 'save'),
+              child: const Text('Zapisz rolę'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !context.mounted) return;
+
+    try {
+      final controller = ref.read(grzybobraniaControllerProvider.notifier);
+      if (action == 'save') {
+        if (role == member.rola) return;
+        await controller.updateMemberRole(
+          grzybobranieId,
+          member.id,
+          rola: role,
+        );
+        return;
+      }
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Usunąć członka?'),
+          content: Text(
+            'Czy na pewno chcesz usunąć ${member.displayName} z tego grzybobrania?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Anuluj'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Usuń'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+      await controller.removeMember(grzybobranieId, member.id);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Nie udało się zmienić członka: $error')),
+        );
+      }
+    }
   }
 }

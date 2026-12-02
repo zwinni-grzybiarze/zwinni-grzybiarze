@@ -42,6 +42,7 @@ public class AuthService(
             new(ClaimTypes.GivenName, grzybiarz.Imie),
             new(ClaimTypes.Surname, grzybiarz.Nazwisko),
             new(ClaimTypes.Name, $"{grzybiarz.Imie} {grzybiarz.Nazwisko}".Trim()),
+            new(ClaimTypes.Role, grzybiarz.Rola.ToString()),
         };
         return WriteToken(claims);
     }
@@ -143,7 +144,19 @@ public class AuthService(
         }
 
         // Idempotent within the 24h window so page reloads / duplicate clicks still succeed.
-        if (!user.EmailConfirmed)
+        if (user.PendingEmail is not null)
+        {
+            var owner = await grzybiarzRepository.GetByEmailAsync(user.PendingEmail, cancellationToken);
+            if (owner is not null && owner.Id != user.Id)
+                throw new ValidationFailedException("Podany adres e-mail jest już zajęty.");
+            user.Email = user.PendingEmail;
+            user.PendingEmail = null;
+            user.EmailConfirmed = true;
+            user.EmailConfirmationTokenHash = null;
+            user.EmailConfirmationTokenExpiresUtc = null;
+            await grzybiarzRepository.UpdateAsync(user, cancellationToken);
+        }
+        else if (!user.EmailConfirmed)
         {
             user.EmailConfirmed = true;
             await grzybiarzRepository.UpdateAsync(user, cancellationToken);
@@ -229,6 +242,7 @@ public class AuthService(
         user.EmailConfirmed = true;
         user.EmailConfirmationTokenHash = null;
         user.EmailConfirmationTokenExpiresUtc = null;
+        user.PendingEmail = null;
         await grzybiarzRepository.UpdateAsync(user, cancellationToken);
     }
 

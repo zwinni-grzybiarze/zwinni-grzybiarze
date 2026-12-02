@@ -161,6 +161,20 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
         return result is null ? null : GrzybiarzMapper.ToModel(result);
     }
 
+    public async Task<Grzybiarz?> GetByIdAnyStatusAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var result = await context.Grzybiarze.AsNoTracking()
+            .SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
+        return result is null ? null : GrzybiarzMapper.ToModel(result);
+    }
+
+    public async Task<Grzybiarz?> GetByPendingEmailAsync(string email, CancellationToken cancellationToken = default)
+    {
+        var result = await context.Grzybiarze.AsNoTracking()
+            .SingleOrDefaultAsync(user => user.PendingEmail == email, cancellationToken);
+        return result is null ? null : GrzybiarzMapper.ToModel(result);
+    }
+
     public async Task<Grzybiarz?> GetByGoogleSubjectAsync(
         string googleSubject,
         CancellationToken cancellationToken = default)

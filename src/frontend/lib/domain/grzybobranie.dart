@@ -13,9 +13,9 @@ class Grzybobranie {
     Map<String, dynamic>? fields,
     List<Zadanie>? zadania,
     List<Grzybiarz>? czlonkowie,
-  })  : fields = Map<String, dynamic>.from(fields ?? const {}),
-        zadania = List<Zadanie>.from(zadania ?? const []),
-        czlonkowie = List<Grzybiarz>.from(czlonkowie ?? const []);
+  }) : fields = Map<String, dynamic>.from(fields ?? const {}),
+       zadania = List<Zadanie>.from(zadania ?? const []),
+       czlonkowie = List<Grzybiarz>.from(czlonkowie ?? const []);
 
   final String id;
   final String nazwa;
@@ -94,10 +94,10 @@ class Grzybobranie {
   }
 
   Map<String, dynamic> toJson() => {
-        'grzybobranieId': id,
-        'nazwa': nazwa,
-        ...fields,
-        'zadania': zadania.map((z) => z.toJson()).toList(),
-        'czlonkowie': czlonkowie.map((c) => c.toJson()).toList(),
-      };
+    'grzybobranieId': id,
+    'nazwa': nazwa,
+    ...fields,
+    'zadania': zadania.map((z) => z.toJson()).toList(),
+    'czlonkowie': czlonkowie.map((c) => c.toJson()).toList(),
+  };
 }

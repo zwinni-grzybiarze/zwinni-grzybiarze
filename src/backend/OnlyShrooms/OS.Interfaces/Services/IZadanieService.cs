@@ -23,4 +23,8 @@ public interface IZadanieService
         bool updateGrzybobranieId = true,
         bool updateAssignedToId = true,
         int? authorizedCreatedById = null);
+    Task<IReadOnlyList<Zadanie>> GetAllAsync(UserContext user, CancellationToken cancellationToken = default);
+    Task<Zadanie?> GetByIdAsync(int id, UserContext user, CancellationToken cancellationToken = default);
+    Task<Zadanie> CreateAsync(Zadanie zadanie, UserContext user, CancellationToken cancellationToken = default);
+    Task<Zadanie?> UpdateAsync(int id, Zadanie zadanie, UserContext user, CancellationToken cancellationToken = default, bool updateGrzybobranieId = true, bool updateAssignedToId = true);
 }

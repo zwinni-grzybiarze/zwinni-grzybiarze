@@ -4,35 +4,39 @@ using OS.Model;
 
 namespace OS.Services;
 
-internal sealed class ChatService(IChatMessageRepository repository) : IChatService
+internal sealed class ChatService(
+    IChatMessageRepository repository,
+    IGrzybobranieRepository grzybobranieRepository,
+    IGrzybiarzRepository grzybiarzRepository) : IChatService
 {
-    public Task<ChatMessage> SendAsync(
+    public async Task<ChatMessage> SendAsync(
         string roomId,
-        string senderId,
-        string senderName,
         string body,
+        UserContext user,
         CancellationToken cancellationToken = default)
     {
         var normalizedRoomId = ChatRooms.NormalizeRoomId(roomId);
-        var normalizedSenderId = NormalizeRequired(senderId, "SenderId");
-        var normalizedSenderName = NormalizeRequired(senderName, "SenderName");
         var normalizedBody = NormalizeBody(body);
+        var sender = await grzybiarzRepository.GetByIdAsync(user.UserId, cancellationToken)
+            ?? throw new ForbiddenException("A registered user profile is required to chat.");
+        await EnsureRoomAccessAsync(normalizedRoomId, user, cancellationToken);
 
         var message = new ChatMessage
         {
             Id = Guid.NewGuid(),
             RoomId = normalizedRoomId,
-            SenderId = normalizedSenderId,
-            SenderName = normalizedSenderName,
+            SenderId = sender.Id.ToString(),
+            SenderName = $"{sender.Imie} {sender.Nazwisko}".Trim(),
             Body = normalizedBody,
             SentAt = DateTime.UtcNow,
         };
 
-        return repository.AddAsync(message, cancellationToken);
+        return await repository.AddAsync(message, cancellationToken);
     }
 
-    public Task<IReadOnlyList<ChatMessage>> GetHistoryAsync(
+    public async Task<IReadOnlyList<ChatMessage>> GetHistoryAsync(
         string roomId,
+        UserContext user,
         DateTime? before = null,
         Guid? beforeId = null,
         int limit = ChatRooms.DefaultHistoryLimit,
@@ -41,7 +45,8 @@ internal sealed class ChatService(IChatMessageRepository repository) : IChatServ
         var normalizedRoomId = ChatRooms.NormalizeRoomId(roomId);
         var clampedLimit = Math.Clamp(limit, 1, ChatRooms.MaxHistoryLimit);
         var cursor = ChatRooms.NormalizeUtc(before);
-        return repository.GetHistoryAsync(
+        await EnsureRoomAccessAsync(normalizedRoomId, user, cancellationToken);
+        return await repository.GetHistoryAsync(
             normalizedRoomId,
             cursor,
             beforeId,
@@ -49,15 +54,13 @@ internal sealed class ChatService(IChatMessageRepository repository) : IChatServ
             cancellationToken);
     }
 
-    private static string NormalizeRequired(string? value, string fieldName)
+    private async Task EnsureRoomAccessAsync(string roomId, UserContext user, CancellationToken cancellationToken)
     {
-        var trimmed = value?.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            throw new ValidationFailedException($"{fieldName} is required.");
-        }
-
-        return trimmed;
+        if (roomId == ChatRooms.Global)
+            return;
+        if (!ChatRooms.TryGetGrzybobranieId(roomId, out var eventId)
+            || !await grzybobranieRepository.IsMemberAsync(eventId, user.UserId, cancellationToken))
+            throw new ForbiddenException("Nie masz dostępu do tego pokoju czatu.");
     }
 
     private static string NormalizeBody(string? body)
