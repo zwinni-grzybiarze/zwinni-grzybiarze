@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class OnlyShroomsTheme {
   static const forest = Color(0xFF1B4332);

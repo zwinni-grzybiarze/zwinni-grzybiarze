@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:onlyshrooms/app_theme.dart';
 
 /// Auth field with hint inside; dark typed text on the light Material fill.

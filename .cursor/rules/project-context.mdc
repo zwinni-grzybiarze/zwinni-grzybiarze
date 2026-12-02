@@ -1,0 +1,15 @@
+---
+description: Always-loaded project structure and coding/testing guidance
+alwaysApply: true
+---
+
+Follow the repository-wide instructions in `AGENTS.md`. This project has a
+.NET 10 backend in `src/backend/OnlyShrooms/` and a Flutter/Dart frontend in
+`src/frontend/`. Use the existing MSTest/Moq, WebApplicationFactory, and
+Flutter test patterns; do not introduce Spring/Java testing libraries.
+
+For test or coverage work, read `doc/testing-coverage-plan.md` before editing.
+Keep changes focused and tests deterministic; do not call live external
+services. Verify backend changes with
+`cd src/backend/OnlyShrooms && dotnet test OnlyShrooms.slnx` and frontend
+changes with `cd src/frontend && flutter test`.

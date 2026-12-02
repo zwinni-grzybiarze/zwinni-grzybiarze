@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/features/auth/password_rules.dart';
 

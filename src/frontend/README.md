@@ -49,10 +49,32 @@ Defined in `lib/core/config.dart`.
 
 ```bash
 flutter test
+flutter test integration_test
 flutter analyze
 ```
 
 Coverage: domain models, `PageResponse`, mock repository CRUD, stub auth, list controller, responsive breakpoints.
+The acceptance tests run the app router and real HTTP repositories against an
+in-memory API; they do not require a backend, emulator, or external identity
+provider.
+
+To run the acceptance tests in a web browser, start ChromeDriver and run:
+
+```bash
+chromedriver --port=4444
+```
+
+In another terminal:
+
+```bash
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/app_workflow_test.dart \
+  -d web-server
+```
+
+The web run requires Chrome and ChromeDriver; `flutter build web` only verifies
+the production app build and does not execute the acceptance tests.
 
 ## Build PWA
 
