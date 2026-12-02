@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:onlyshrooms/core/config.dart';
 import 'package:onlyshrooms/data/chat/mock_chat_repository.dart';
 import 'package:onlyshrooms/domain/chat_message.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:signalr_netcore/signalr_client.dart';
 
 typedef ChatMessageHandler = void Function(ChatMessage message);
@@ -11,10 +12,7 @@ typedef ChatMessageHandler = void Function(ChatMessage message);
 abstract class ChatHubClient {
   Stream<ChatMessage> get messages;
   Stream<bool> get connectionStates;
-  Future<void> connect({
-    required String senderId,
-    required String senderName,
-  });
+  Future<void> connect({required String senderId, required String senderName});
   Future<void> joinRoom(String roomId);
   Future<void> leaveRoom(String roomId);
   Future<void> sendMessage(String roomId, String body);
@@ -23,7 +21,7 @@ abstract class ChatHubClient {
 
 class SignalRChatHubClient implements ChatHubClient {
   SignalRChatHubClient({String? hubUrl})
-      : _hubUrl = hubUrl ?? '${AppConfig.apiBase}/hubs/chat';
+    : _hubUrl = hubUrl ?? '${AppConfig.apiBase}/hubs/chat';
 
   final String _hubUrl;
   final _controller = StreamController<ChatMessage>.broadcast();
@@ -50,15 +48,16 @@ class SignalRChatHubClient implements ChatHubClient {
   }) async {
     await disconnect();
 
-    final uri = Uri.parse(_hubUrl).replace(
-      queryParameters: {
-        'senderId': senderId,
-        'senderName': senderName,
-      },
-    );
+    final token = await const FlutterSecureStorage().read(key: 'jwt');
+    if (token == null || token.isEmpty) {
+      throw StateError('Aby korzystać z czatu, zaloguj się ponownie.');
+    }
 
     final connection = HubConnectionBuilder()
-        .withUrl(uri.toString())
+        .withUrl(
+          _hubUrl,
+          options: HttpConnectionOptions(accessTokenFactory: () async => token),
+        )
         .withAutomaticReconnect()
         .build();
 

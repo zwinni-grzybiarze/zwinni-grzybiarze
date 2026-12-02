@@ -20,7 +20,18 @@ internal static partial class GrzybiarzDtoMapper
     [MapperIgnoreSource(nameof(Grzybiarz.EmailConfirmationTokenExpiresUtc))]
     [MapperIgnoreSource(nameof(Grzybiarz.PasswordResetTokenHash))]
     [MapperIgnoreSource(nameof(Grzybiarz.PasswordResetTokenExpiresUtc))]
-    public static partial GrzybiarzResponse ToResponse(Grzybiarz model);
+    public static GrzybiarzResponse ToResponse(Grzybiarz model) => new()
+    {
+        Id = model.Id,
+        Email = model.Email,
+        PendingEmail = model.PendingEmail,
+        Imie = model.Imie,
+        Nazwisko = model.Nazwisko,
+        Rola = (RolaUzytkownikaDto)model.Rola,
+        IsGoogleAccount = model.GoogleSubject is not null,
+    };
+
+    public static RolaUzytkownika ToModelRole(RolaUzytkownikaDto role) => (RolaUzytkownika)role;
 
     [MapperIgnoreSource(nameof(Grzybiarz.Email))]
     [MapperIgnoreSource(nameof(Grzybiarz.PasswordHash))]

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
+import 'package:onlyshrooms/features/profil/edit_profile_dialog.dart';
 
 class ProfilPage extends ConsumerWidget {
   const ProfilPage({super.key});
@@ -55,7 +56,35 @@ class ProfilPage extends ConsumerWidget {
                             textAlign: TextAlign.center,
                           ),
                         ],
+                        if (user.pendingEmail != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              'Oczekujące potwierdzenie: ${user.pendingEmail}',
+                              style: TextStyle(color: cream.withValues(alpha: 0.8)),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
                         const SizedBox(height: 24),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final updated = await showDialog<bool>(
+                              context: context,
+                              builder: (_) => EditProfileDialog(user: user),
+                            );
+                            if (updated == true && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Profil zaktualizowany.')),
+                              );
+                            }
+                          },
+                          icon: Icon(Icons.edit_outlined, color: cream),
+                          label: Text('Edytuj profil', style: TextStyle(color: cream)),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: cream.withValues(alpha: 0.6)),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
                         OutlinedButton.icon(
                           onPressed: () => context.push('/uzytkownicy'),
                           icon: Icon(Icons.groups_outlined, color: cream),

@@ -150,6 +150,31 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  Future<Grzybiarz> updateProfile({
+    required String imie,
+    required String nazwisko,
+    String? email,
+  }) async {
+    _busy = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final updated = await _auth.updateProfile(
+        imie: imie,
+        nazwisko: nazwisko,
+        email: email,
+      );
+      notifyListeners();
+      return updated;
+    } catch (e) {
+      _error = e.toString().replaceFirst('Bad state: ', '');
+      rethrow;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> signOut() async {
     await _auth.signOut();
     notifyListeners();

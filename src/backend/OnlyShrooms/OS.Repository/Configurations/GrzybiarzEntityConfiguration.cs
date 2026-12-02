@@ -15,6 +15,9 @@ public class GrzybiarzEntityConfiguration : IEntityTypeConfiguration<GrzybiarzEn
         builder.Property(e => e.Id).ValueGeneratedOnAdd();
         builder.Property(e => e.Email).HasMaxLength(Grzybiarz.MAX_EMAIL_LENGTH).IsRequired();
         builder.HasIndex(e => e.Email).IsUnique();
+        builder.Property(e => e.PendingEmail).HasMaxLength(Grzybiarz.MAX_EMAIL_LENGTH);
+        builder.HasIndex(e => e.PendingEmail).IsUnique();
+        builder.Property(e => e.Rola).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(e => e.GoogleSubject).HasMaxLength(100);
         builder.HasIndex(e => e.GoogleSubject).IsUnique();
         builder.Property(e => e.Imie).IsRequired().HasMaxLength(Grzybiarz.MAX_NAME_LENGTH);

@@ -23,6 +23,8 @@ internal static partial class GrzybiarzMapper
         target.EmailConfirmed = false;
         target.EmailConfirmationTokenHash = candidate.EmailConfirmationTokenHash;
         target.EmailConfirmationTokenExpiresUtc = candidate.EmailConfirmationTokenExpiresUtc;
+        target.PendingEmail = null;
+        target.Rola = OS.Entities.RolaUzytkownika.Uzytkownik;
         target.PasswordResetTokenHash = null;
         target.PasswordResetTokenExpiresUtc = null;
     }

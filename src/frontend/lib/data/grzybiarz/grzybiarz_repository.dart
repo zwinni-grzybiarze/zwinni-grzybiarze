@@ -22,8 +22,9 @@ class GrzybiarzRepository {
   }
 
   Future<Grzybiarz> getById(String id) async {
-    final response =
-        await _dio.get<Map<String, dynamic>>('/api/grzybiarze/$id');
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/grzybiarze/$id',
+    );
     final data = response.data;
     if (data == null) {
       throw StateError('Nie znaleziono użytkownika.');

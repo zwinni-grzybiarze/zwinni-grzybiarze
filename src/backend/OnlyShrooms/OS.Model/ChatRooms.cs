@@ -25,7 +25,21 @@ public static class ChatRooms
             throw new ValidationFailedException("RoomId is too long.");
         }
 
+        if (string.Equals(value, Global, StringComparison.OrdinalIgnoreCase))
+            return Global;
+        if (value.StartsWith("grzybobranie:", StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(value["grzybobranie:".Length..], out var eventId)
+            && eventId > 0)
+            return $"grzybobranie:{eventId}";
         return value;
+    }
+
+    public static bool TryGetGrzybobranieId(string roomId, out int id)
+    {
+        id = 0;
+        return roomId.StartsWith("grzybobranie:", StringComparison.Ordinal)
+            && int.TryParse(roomId["grzybobranie:".Length..], out id)
+            && id > 0;
     }
 
     public static DateTime NormalizeUtc(DateTime value) =>

@@ -8,6 +8,8 @@ public interface IGrzybiarzRepository
     Task<Grzybiarz?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
     Task<Grzybiarz?> GetByGoogleSubjectAsync(string googleSubject, CancellationToken cancellationToken = default);
     Task<Grzybiarz?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<Grzybiarz?> GetByIdAnyStatusAsync(int id, CancellationToken cancellationToken = default);
+    Task<Grzybiarz?> GetByPendingEmailAsync(string email, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Grzybiarz>> ListAsync(CancellationToken cancellationToken = default);
     Task<Grzybiarz?> GetByEmailConfirmationTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default);
     Task<Grzybiarz?> GetByPasswordResetTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default);

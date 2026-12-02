@@ -17,6 +17,12 @@ internal sealed class FakeGrzybiarzRepository : IGrzybiarzRepository
         CancellationToken cancellationToken = default)
         => Task.FromResult(_items.SingleOrDefault(user => user.Id == id));
 
+    public Task<Grzybiarz?> GetByIdAnyStatusAsync(int id, CancellationToken cancellationToken = default)
+        => Task.FromResult(_items.SingleOrDefault(user => user.Id == id));
+
+    public Task<Grzybiarz?> GetByPendingEmailAsync(string email, CancellationToken cancellationToken = default)
+        => Task.FromResult(_items.SingleOrDefault(user => user.PendingEmail == email));
+
     public Task<Grzybiarz?> GetByEmailAsync(
         string email,
         CancellationToken cancellationToken = default)

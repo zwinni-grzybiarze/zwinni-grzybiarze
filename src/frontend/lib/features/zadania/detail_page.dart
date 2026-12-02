@@ -7,6 +7,7 @@ import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
 import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
+import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
 class ZadanieDetailPage extends ConsumerStatefulWidget {
@@ -23,6 +24,7 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
   String? _grzybobranieName;
   List<Grzybiarz> _grzybiarze = const [];
   bool _grzybobranieLoading = false;
+  bool _canManage = false;
   Object? _grzybobranieError;
   Object? _grzybiarzeError;
 
@@ -39,6 +41,11 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
     if (!mounted) return;
     final zadanie = ref.read(zadaniaControllerProvider).selected;
     final grzybobranieId = zadanie?.grzybobranieId;
+    final user = ref.read(authControllerProvider).user;
+    _canManage =
+        grzybobranieId == null &&
+        user != null &&
+        zadanie?.createdById == user.id;
     try {
       _grzybiarze = await ref.read(grzybiarzRepositoryProvider).list();
     } catch (error) {
@@ -53,12 +60,17 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
       _grzybobranieError = null;
     });
     try {
+      final members = await ref
+          .read(grzybobranieRepositoryProvider)
+          .listCzlonkowie(grzybobranieId);
       final grzybobranie = await ref
           .read(grzybobranieRepositoryProvider)
           .getById(grzybobranieId);
       if (!mounted) return;
       setState(() {
         _grzybobranieName = grzybobranie?.nazwa;
+        _canManage =
+            _canManage || members.any((member) => member.id == user?.id);
         _grzybobranieLoading = false;
       });
     } catch (error) {
@@ -93,7 +105,7 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          if (z != null)
+          if (z != null && _canManage)
             IconButton(
               tooltip: 'Edytuj',
               onPressed: () {

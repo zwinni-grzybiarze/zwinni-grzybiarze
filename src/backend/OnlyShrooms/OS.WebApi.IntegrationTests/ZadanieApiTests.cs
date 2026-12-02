@@ -238,6 +238,96 @@ public sealed class ZadanieApiTests
     }
 
     [TestMethod]
+    public async Task GrzybobranieMember_CanCreateEditAndArchiveAnyEventTask()
+    {
+        var eventId = await CreateGrzybobranieAsync("Wyprawa członka");
+        await using var scope = _authenticatedFactory.Services.CreateAsyncScope();
+        var events = scope.ServiceProvider.GetRequiredService<IGrzybobranieRepository>();
+        var tasks = scope.ServiceProvider.GetRequiredService<IZadanieRepository>();
+        var anotherCreatorId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            $"task-owner-{Guid.NewGuid():N}@example.test");
+
+        Assert.IsTrue(await events.UpdateMemberRoleAsync(
+            eventId,
+            _defaultCreatorId,
+            RolaWGrzybobraniu.Grzybiarz));
+        var otherTask = await tasks.AddAsync(new Zadanie
+        {
+            Nazwa = "Zadanie innego uczestnika",
+            Status = ZadanieStatus.Otwarte,
+            GrzybobranieId = eventId,
+            CreatedById = anotherCreatorId,
+        });
+
+        var create = await _client.PostAsJsonAsync(
+            "/api/zadania",
+            new { nazwa = "Nowe zadanie uczestnika", grzybobranieId = eventId, status = "OTWARTE" });
+        Assert.AreEqual(HttpStatusCode.Created, create.StatusCode);
+
+        var edit = await _client.PutAsJsonAsync(
+            $"/api/zadania/{otherTask.Id}",
+            new { nazwa = "Zmienione przez uczestnika", grzybobranieId = eventId, status = "OTWARTE" });
+        Assert.AreEqual(HttpStatusCode.OK, edit.StatusCode);
+
+        var archive = await _client.PutAsJsonAsync(
+            $"/api/zadania/{otherTask.Id}",
+            new { nazwa = "Zarchiwizowane przez uczestnika", status = "ZARCHIWIZOWANE" });
+        Assert.AreEqual(HttpStatusCode.OK, archive.StatusCode);
+        var archived = await archive.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.AreEqual("Zarchiwizowane", archived.GetProperty("status").GetString());
+        Assert.AreEqual(eventId, archived.GetProperty("grzybobranieId").GetInt32());
+    }
+
+    [TestMethod]
+    public async Task NonMember_CannotCreateTaskInGrzybobranie()
+    {
+        await using var scope = _authenticatedFactory.Services.CreateAsyncScope();
+        var events = scope.ServiceProvider.GetRequiredService<IGrzybobranieRepository>();
+        var tasks = scope.ServiceProvider.GetRequiredService<IZadanieRepository>();
+        var anotherCreatorId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            $"non-member-owner-{Guid.NewGuid():N}@example.test");
+        var created = await events.AddAsync(new Grzybobranie
+        {
+            Nazwa = "Niedostępna wyprawa",
+            Lokalizacja = "Las",
+            DataOd = new DateTime(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc),
+            DataDo = new DateTime(2026, 9, 1, 16, 0, 0, DateTimeKind.Utc),
+            Status = GrzybobranieStatus.PLANOWANE,
+        });
+        var eventTask = await tasks.AddAsync(new Zadanie
+        {
+            Nazwa = "Zadanie uczestnika",
+            Status = ZadanieStatus.Otwarte,
+            GrzybobranieId = created.Id,
+            CreatedById = anotherCreatorId,
+        });
+        var standaloneTask = await tasks.AddAsync(new Zadanie
+        {
+            Nazwa = "Zadanie samodzielne",
+            Status = ZadanieStatus.Otwarte,
+            CreatedById = _defaultCreatorId,
+        });
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/zadania",
+            new { nazwa = "Niedozwolone zadanie", grzybobranieId = created.Id, status = "OTWARTE" });
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+
+        var edit = await _client.PutAsJsonAsync(
+            $"/api/zadania/{eventTask.Id}",
+            new { nazwa = "Niedozwolona zmiana", grzybobranieId = created.Id, status = "OTWARTE" });
+        Assert.AreEqual(HttpStatusCode.Forbidden, edit.StatusCode);
+
+        var assign = await _client.PutAsJsonAsync(
+            $"/api/zadania/{standaloneTask.Id}",
+            new { nazwa = standaloneTask.Nazwa, grzybobranieId = created.Id, status = "OTWARTE" });
+        Assert.AreEqual(HttpStatusCode.Forbidden, assign.StatusCode);
+    }
+
+    [TestMethod]
     public async Task Put_OwnedTaskByCreator_ReturnsOk()
     {
         const string email = "owner@example.test";
@@ -281,8 +371,8 @@ public sealed class ZadanieApiTests
             ValidRequest("Nieuprawniona zmiana"));
 
         Assert.AreEqual(HttpStatusCode.Forbidden, update.StatusCode);
-        var unchanged = await client.GetFromJsonAsync<JsonElement>($"/api/zadania/{task.Id}");
-        Assert.AreEqual("Chronione zadanie", unchanged.GetProperty("nazwa").GetString());
+        var unchanged = await repository.GetByIdAsync(task.Id);
+        Assert.AreEqual("Chronione zadanie", unchanged?.Nazwa);
     }
 
     [TestMethod]
@@ -313,7 +403,7 @@ public sealed class ZadanieApiTests
         Assert.AreEqual(HttpStatusCode.OK, update.StatusCode);
         var updated = await update.Content.ReadFromJsonAsync<JsonElement>();
         Assert.AreEqual("Zarchiwizowane", updated.GetProperty("status").GetString());
-        Assert.AreEqual(JsonValueKind.Null, updated.GetProperty("grzybobranieId").ValueKind);
+        Assert.AreEqual(grzybobranieId, updated.GetProperty("grzybobranieId").GetInt32());
     }
 
     [TestMethod]

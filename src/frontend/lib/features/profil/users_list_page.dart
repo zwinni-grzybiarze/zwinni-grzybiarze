@@ -7,7 +7,8 @@ import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 
 final _usersProvider = FutureProvider.autoDispose<List<Grzybiarz>>((ref) {
-  return ref.watch(grzybiarzRepositoryProvider).list();
+  final repository = ref.watch(grzybiarzRepositoryProvider);
+  return repository.list();
 });
 
 class UsersListPage extends ConsumerWidget {
@@ -62,10 +63,7 @@ class UsersListPage extends ConsumerWidget {
                 color: Colors.white.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
                 child: ListTile(
-                  title: Text(
-                    user.displayName,
-                    style: TextStyle(color: cream),
-                  ),
+                  title: Text(user.displayName, style: TextStyle(color: cream)),
                   trailing: Icon(
                     Icons.chevron_right,
                     color: cream.withValues(alpha: 0.7),

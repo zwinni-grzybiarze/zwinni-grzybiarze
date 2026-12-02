@@ -109,7 +109,7 @@ public sealed class GoogleCallbackApiTests
         var jwt = new JwtSecurityTokenHandler { MapInboundClaims = false }.ReadJwtToken(body!.Token);
         var types = jwt.Claims.Select(c => c.Type).Where(t => t is not ("iss" or "aud" or "exp")).ToList();
         CollectionAssert.AreEquivalent(
-            new[] { ClaimTypes.NameIdentifier, ClaimTypes.Email, ClaimTypes.GivenName, ClaimTypes.Surname, ClaimTypes.Name },
+            new[] { ClaimTypes.NameIdentifier, ClaimTypes.Email, ClaimTypes.GivenName, ClaimTypes.Surname, ClaimTypes.Name, ClaimTypes.Role },
             types);
     }
 }

@@ -23,5 +23,10 @@ internal sealed class GrzybobranieEntityConfiguration : IEntityTypeConfiguration
         builder.Property(e => e.DataOd).HasConversion(UtcConverter);
         builder.Property(e => e.DataDo).HasConversion(UtcConverter);
         builder.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
+        builder
+            .HasOne<GrzybiarzEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedById)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

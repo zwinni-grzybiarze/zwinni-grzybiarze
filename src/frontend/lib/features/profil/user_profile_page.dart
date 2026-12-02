@@ -6,10 +6,11 @@ import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 
-final _userProfileProvider =
-    FutureProvider.autoDispose.family<Grzybiarz, String>((ref, id) {
-  return ref.watch(grzybiarzRepositoryProvider).getById(id);
-});
+final _userProfileProvider = FutureProvider.autoDispose
+    .family<Grzybiarz, String>((ref, id) {
+      final repository = ref.watch(grzybiarzRepositoryProvider);
+      return repository.getById(id);
+    });
 
 class UserProfilePage extends ConsumerWidget {
   const UserProfilePage({super.key, required this.userId});
@@ -31,9 +32,7 @@ class UserProfilePage extends ConsumerWidget {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
-        leading: BackButton(
-          onPressed: () => popOrGo(context, '/uzytkownicy'),
-        ),
+        leading: BackButton(onPressed: () => popOrGo(context, '/uzytkownicy')),
         title: const Text('Profil'),
       ),
       body: async.when(
@@ -75,9 +74,9 @@ class UserProfilePage extends ConsumerWidget {
                     user.displayName,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: cream,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      color: cream,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   if (email != null && email.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -87,6 +86,15 @@ class UserProfilePage extends ConsumerWidget {
                       style: TextStyle(color: cream.withValues(alpha: 0.85)),
                     ),
                   ],
+                  if (user.pendingEmail != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Oczekujące potwierdzenie: ${user.pendingEmail}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: cream.withValues(alpha: 0.85)),
+                      ),
+                    ),
                 ],
               ),
             ),
