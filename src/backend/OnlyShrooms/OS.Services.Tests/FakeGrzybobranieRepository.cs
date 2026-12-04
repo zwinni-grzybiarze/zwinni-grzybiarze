@@ -6,6 +6,7 @@ namespace OS.Services.Tests;
 internal sealed class FakeGrzybobranieRepository : IGrzybobranieRepository
 {
     private readonly List<Grzybobranie> _items = [];
+    private readonly List<GrzybobranieMember> _members = [];
     private int _nextId = 1;
 
     public Grzybobranie? LastAdded { get; private set; }
@@ -38,4 +39,44 @@ internal sealed class FakeGrzybobranieRepository : IGrzybobranieRepository
         _items[index] = grzybobranie;
         return Task.FromResult<Grzybobranie?>(grzybobranie);
     }
+
+    public Task<IReadOnlyList<Grzybobranie>> GetAllAsync(UserContext user, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Grzybobranie>>(user.Rola == RolaUzytkownika.Admin
+            ? _items.ToList()
+            : _items.Where(e => _members.Any(m => m.GrzybobranieId == e.Id && m.GrzybiarzId == user.UserId)).ToList());
+
+    public Task<Grzybobranie?> GetByIdAsync(int id, UserContext user, CancellationToken cancellationToken = default)
+        => Task.FromResult(user.Rola == RolaUzytkownika.Admin
+            ? _items.SingleOrDefault(e => e.Id == id)
+            : _items.SingleOrDefault(e => e.Id == id && _members.Any(m => m.GrzybobranieId == id && m.GrzybiarzId == user.UserId)));
+
+    public Task<GrzybobranieMember> AddMemberAsync(int grzybobranieId, int grzybiarzId, RolaWGrzybobraniu role, CancellationToken cancellationToken = default)
+    {
+        var member = new GrzybobranieMember { GrzybobranieId = grzybobranieId, GrzybiarzId = grzybiarzId, Rola = role, JoinedAtUtc = DateTime.UtcNow };
+        _members.Add(member);
+        return Task.FromResult(member);
+    }
+
+    public Task<IReadOnlyList<GrzybobranieMember>> GetMembersAsync(int grzybobranieId, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<GrzybobranieMember>>(_members.Where(m => m.GrzybobranieId == grzybobranieId).ToList());
+
+    public Task<bool> IsMemberAsync(int grzybobranieId, int grzybiarzId, CancellationToken cancellationToken = default)
+        => Task.FromResult(_members.Any(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId));
+
+    public Task<bool> IsOrganizerAsync(int grzybobranieId, int grzybiarzId, CancellationToken cancellationToken = default)
+        => Task.FromResult(_members.Any(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId && m.Rola == RolaWGrzybobraniu.Organizator));
+
+    public Task<int> CountOrganizersAsync(int grzybobranieId, CancellationToken cancellationToken = default)
+        => Task.FromResult(_members.Count(m => m.GrzybobranieId == grzybobranieId && m.Rola == RolaWGrzybobraniu.Organizator));
+
+    public Task<bool> UpdateMemberRoleAsync(int grzybobranieId, int grzybiarzId, RolaWGrzybobraniu role, CancellationToken cancellationToken = default)
+    {
+        var member = _members.SingleOrDefault(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId);
+        if (member is null) return Task.FromResult(false);
+        member.Rola = role;
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> RemoveMemberAsync(int grzybobranieId, int grzybiarzId, CancellationToken cancellationToken = default)
+        => Task.FromResult(_members.RemoveAll(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId) > 0);
 }

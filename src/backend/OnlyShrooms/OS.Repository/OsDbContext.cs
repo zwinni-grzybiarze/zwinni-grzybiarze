@@ -11,6 +11,7 @@ internal sealed class OsDbContext(DbContextOptions<OsDbContext> options) : DbCon
     public DbSet<ZadanieEntity> Zadania => Set<ZadanieEntity>();
 
     public DbSet<ChatMessageEntity> ChatMessages => Set<ChatMessageEntity>();
+    public DbSet<GrzybobranieMemberEntity> GrzybobranieMembers => Set<GrzybobranieMemberEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -64,6 +64,15 @@ namespace OS.Repository.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PendingEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Rola")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("EmailConfirmed")
                         .IsRequired()
                         .HasColumnType("INTEGER");
@@ -104,6 +113,9 @@ namespace OS.Repository.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("PendingEmail")
+                        .IsUnique();
+
                     b.HasIndex("GoogleSubject")
                         .IsUnique();
                     b.HasIndex("EmailConfirmationTokenHash");
@@ -125,6 +137,9 @@ namespace OS.Repository.Migrations
                     b.Property<DateTime>("DataOd")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Lokalizacja")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -145,7 +160,32 @@ namespace OS.Repository.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedById");
+
                     b.ToTable("Grzybobrania", (string)null);
+                });
+
+            modelBuilder.Entity("OS.Entities.GrzybobranieMemberEntity", b =>
+                {
+                    b.Property<int>("GrzybobranieId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("GrzybiarzId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("JoinedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Rola")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("GrzybobranieId", "GrzybiarzId");
+
+                    b.HasIndex("GrzybiarzId");
+
+                    b.ToTable("GrzybobranieMembers", (string)null);
                 });
 
             modelBuilder.Entity("OS.Entities.ZadanieEntity", b =>
@@ -191,12 +231,12 @@ namespace OS.Repository.Migrations
                 {
                     b.HasOne("OS.Entities.GrzybiarzEntity", null)
                         .WithMany()
-                        .HasForeignKey("AssignedToId")
+                        .HasForeignKey("CreatedById")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("OS.Entities.GrzybiarzEntity", null)
                         .WithMany()
-                        .HasForeignKey("CreatedById")
+                        .HasForeignKey("AssignedToId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("OS.Entities.GrzybobranieEntity", null)
@@ -204,6 +244,28 @@ namespace OS.Repository.Migrations
                         .HasForeignKey("GrzybobranieId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
+
+            modelBuilder.Entity("OS.Entities.GrzybobranieEntity", b =>
+                {
+                    b.HasOne("OS.Entities.GrzybiarzEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("OS.Entities.GrzybobranieMemberEntity", b =>
+                {
+                    b.HasOne("OS.Entities.GrzybobranieEntity", null)
+                        .WithMany()
+                        .HasForeignKey("GrzybobranieId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("OS.Entities.GrzybiarzEntity", null)
+                        .WithMany()
+                        .HasForeignKey("GrzybiarzId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
 #pragma warning restore 612, 618
         }
     }

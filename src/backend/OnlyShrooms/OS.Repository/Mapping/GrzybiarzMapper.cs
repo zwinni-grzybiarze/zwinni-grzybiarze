@@ -1,6 +1,7 @@
 using OS.Entities;
 using OS.Model;
 using Riok.Mapperly.Abstractions;
+using RolaUzytkownika = OS.Entities.RolaUzytkownika;
 
 namespace OS.Repository.Mapping;
 
@@ -23,6 +24,8 @@ internal static partial class GrzybiarzMapper
         target.EmailConfirmed = false;
         target.EmailConfirmationTokenHash = candidate.EmailConfirmationTokenHash;
         target.EmailConfirmationTokenExpiresUtc = candidate.EmailConfirmationTokenExpiresUtc;
+        target.PendingEmail = null;
+        target.Rola = RolaUzytkownika.Uzytkownik;
         target.PasswordResetTokenHash = null;
         target.PasswordResetTokenExpiresUtc = null;
     }

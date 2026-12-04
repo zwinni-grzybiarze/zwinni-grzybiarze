@@ -5,16 +5,30 @@ import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
+import 'package:onlyshrooms/features/profil/delete_user_action.dart';
+import 'package:onlyshrooms/features/profil/profile_card.dart';
 
-final _userProfileProvider =
-    FutureProvider.autoDispose.family<Grzybiarz, String>((ref, id) {
-  return ref.watch(grzybiarzRepositoryProvider).getById(id);
-});
+final _userProfileProvider = FutureProvider.autoDispose
+    .family<Grzybiarz, String>((ref, id) {
+      final repository = ref.watch(grzybiarzRepositoryProvider);
+      return repository.getById(id);
+    });
 
 class UserProfilePage extends ConsumerWidget {
   const UserProfilePage({super.key, required this.userId});
 
   final String userId;
+
+  Future<void> _deleteUser(
+    BuildContext context,
+    WidgetRef ref,
+    Grzybiarz user,
+  ) async {
+    final deleted = await confirmAndDeleteUser(context, ref, user);
+    if (deleted && context.mounted) {
+      popOrGo(context, '/uzytkownicy');
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,6 +36,8 @@ class UserProfilePage extends ConsumerWidget {
     final me = ref.watch(authControllerProvider).user;
     final cream = OnlyShroomsTheme.cream;
     final isSelf = me?.id == userId;
+    final canDelete = me?.isAdmin == true && !isSelf;
+    final loadedUser = async.valueOrNull;
 
     return Scaffold(
       appBar: AppBar(
@@ -31,10 +47,16 @@ class UserProfilePage extends ConsumerWidget {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
-        leading: BackButton(
-          onPressed: () => popOrGo(context, '/uzytkownicy'),
-        ),
+        leading: BackButton(onPressed: () => popOrGo(context, '/uzytkownicy')),
         title: const Text('Profil'),
+        actions: [
+          if (canDelete && loadedUser != null)
+            IconButton(
+              tooltip: 'Usuń użytkownika',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deleteUser(context, ref, loadedUser),
+            ),
+        ],
       ),
       body: async.when(
         loading: () => const Center(
@@ -52,42 +74,59 @@ class UserProfilePage extends ConsumerWidget {
         ),
         data: (user) {
           final email = isSelf ? (me?.email ?? user.email) : null;
+          final effectiveRole = isSelf ? (me?.rola ?? user.rola) : user.rola;
           return Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircleAvatar(
-                    radius: 48,
-                    backgroundColor: OnlyShroomsTheme.moss,
-                    child: Text(
-                      _initials(user),
-                      style: const TextStyle(
-                        color: OnlyShroomsTheme.cream,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ProfileCard(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      radius: 48,
+                      backgroundColor: OnlyShroomsTheme.moss,
+                      child: Text(
+                        _initials(user),
+                        style: const TextStyle(
+                          color: OnlyShroomsTheme.cream,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    user.displayName,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: cream,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                  if (email != null && email.isNotEmpty) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 20),
                     Text(
-                      email,
+                      user.displayName,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: cream.withValues(alpha: 0.85)),
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            color: cream,
+                            fontWeight: FontWeight.w600,
+                          ),
                     ),
+                    const SizedBox(height: 10),
+                    UserRoleBadge(rola: effectiveRole),
+                    if (email != null && email.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        email,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: cream.withValues(alpha: 0.85)),
+                      ),
+                    ],
+                    if (user.pendingEmail != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Oczekujące potwierdzenie: ${user.pendingEmail}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: cream.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ),
                   ],
-                ],
+                ),
               ),
             ),
           );

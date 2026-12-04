@@ -167,6 +167,13 @@ class FakeAuthRepository implements AuthRepository {
   }) async {}
 
   @override
+  Future<Grzybiarz> updateProfile({
+    required String imie,
+    required String nazwisko,
+    String? email,
+  }) async => const Grzybiarz(id: 'user-1', imie: 'Ada', nazwisko: 'Kowalska');
+
+  @override
   Future<void> signOut() async {
     signOutCalls++;
   }

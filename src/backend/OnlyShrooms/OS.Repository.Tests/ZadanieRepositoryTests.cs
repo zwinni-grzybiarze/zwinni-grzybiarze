@@ -3,6 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using OS.Entities;
 using OS.Model;
 using OS.Repository.Repositories;
+using GrzybobranieStatus = OS.Entities.GrzybobranieStatus;
+using RolaUzytkownika = OS.Model.RolaUzytkownika;
+using RolaWGrzybobraniu = OS.Entities.RolaWGrzybobraniu;
+using ZadanieStatus = OS.Model.ZadanieStatus;
 
 namespace OS.Repository.Tests;
 
@@ -33,7 +37,8 @@ public sealed class ZadanieRepositoryTests
         await _connection.DisposeAsync();
     }
 
-    private static Zadanie Create(string nazwa = "Kupić śliwki", Model.ZadanieStatus status = Model.ZadanieStatus.Otwarte) => new()
+    private static Zadanie Create(string nazwa = "Kupić śliwki",
+        ZadanieStatus status = ZadanieStatus.Otwarte) => new()
     {
         Nazwa = nazwa,
         Opis = "Opis zadania",
@@ -51,7 +56,7 @@ public sealed class ZadanieRepositoryTests
         Assert.IsNotNull(loaded);
         Assert.AreEqual("Kupić śliwki", loaded.Nazwa);
         Assert.AreEqual("Opis zadania", loaded.Opis);
-        Assert.AreEqual(Model.ZadanieStatus.Otwarte, loaded.Status);
+        Assert.AreEqual(ZadanieStatus.Otwarte, loaded.Status);
     }
 
     [TestMethod]
@@ -120,7 +125,7 @@ public sealed class ZadanieRepositoryTests
 
         added.Nazwa = "Zmieniony tytuł";
         added.Opis = null;
-        added.Status = Model.ZadanieStatus.Zamknięte;
+        added.Status = ZadanieStatus.Zamknięte;
         var updated = await _repository.UpdateAsync(added);
 
         Assert.IsNotNull(updated);
@@ -130,7 +135,7 @@ public sealed class ZadanieRepositoryTests
         Assert.IsNotNull(loaded);
         Assert.AreEqual("Zmieniony tytuł", loaded.Nazwa);
         Assert.IsNull(loaded.Opis);
-        Assert.AreEqual(Model.ZadanieStatus.Zamknięte, loaded.Status);
+        Assert.AreEqual(ZadanieStatus.Zamknięte, loaded.Status);
     }
 
     [TestMethod]
@@ -249,5 +254,144 @@ public sealed class ZadanieRepositoryTests
                 $"a maksymalna długość w bazie wynosi {maxLength.Value}."
             );
         }
+    }
+
+    [TestMethod]
+    public async Task GetAllAsync_NonAdminUnfiltered_ReturnsJoinedForayAndOwnStandaloneTasks()
+    {
+        var userId = await SeedVisibilityDataAsync();
+        var user = new UserContext(userId, RolaUzytkownika.Uzytkownik);
+
+        var tasks = await _repository.GetAllAsync(user);
+
+        CollectionAssert.AreEquivalent(
+            new[] { "Standalone assigned", "Standalone created", "In joined foray" },
+            tasks.Select(t => t.Nazwa).ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetAllAsync_NonAdminFiltered_ReturnsAssignedTasks()
+    {
+        var userId = await SeedVisibilityDataAsync();
+        var user = new UserContext(userId, RolaUzytkownika.Uzytkownik);
+
+        var tasks = await _repository.GetAllAsync(user, assignedToMe: true, createdByMe: false);
+
+        CollectionAssert.AreEquivalent(
+            new[] { "Standalone assigned" },
+            tasks.Select(t => t.Nazwa).ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetAllAsync_NonAdminFiltered_ReturnsCreatedTasks()
+    {
+        var userId = await SeedVisibilityDataAsync();
+        var user = new UserContext(userId, RolaUzytkownika.Uzytkownik);
+
+        var tasks = await _repository.GetAllAsync(user, false, true);
+
+        CollectionAssert.AreEquivalent(
+            new[] { "Standalone created" },
+            tasks.Select(t => t.Nazwa).ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetAllAsync_Admin_ReturnsAllTasks()
+    {
+        var userId = await SeedVisibilityDataAsync();
+        var user = new UserContext(userId, RolaUzytkownika.Admin);
+
+        var tasks = await _repository.GetAllAsync(user);
+
+        CollectionAssert.AreEquivalent(
+            new[] { "Standalone assigned", "Standalone created", "In joined foray", "In other foray", "Other standalone" },
+            tasks.Select(t => t.Nazwa).ToArray());
+    }
+    [TestMethod]
+    public async Task GetAllAsync_AdminFiltered_ReturnsAssignedAndCreatedTasks()
+    {
+        var userId = await SeedVisibilityDataAsync();
+        var user = new UserContext(userId, RolaUzytkownika.Admin);
+
+        var tasks = await _repository.GetAllAsync(user, true, true);
+
+        CollectionAssert.AreEquivalent(
+            new[] { "Standalone assigned", "Standalone created" },
+            tasks.Select(t => t.Nazwa).ToArray());
+    }
+
+    private async Task<int> SeedVisibilityDataAsync()
+    {
+        var currentUser = new GrzybiarzEntity
+        {
+            Email = "member@example.test",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        };
+        var otherUser = new GrzybiarzEntity
+        {
+            Email = "member2@example.test",
+            Imie = "Jan",
+            Nazwisko = "Bor",
+        };
+        _context.Grzybiarze.AddRange(currentUser, otherUser);
+        await _context.SaveChangesAsync();
+
+        var joinedForay = new GrzybobranieEntity
+        {
+            Nazwa = "Moja wyprawa",
+            Lokalizacja = "Las",
+            DataOd = new DateTime(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc),
+            DataDo = new DateTime(2026, 9, 1, 16, 0, 0, DateTimeKind.Utc),
+            Status = GrzybobranieStatus.PLANOWANE,
+            CreatedById = otherUser.Id,
+        };
+        var otherForay = new GrzybobranieEntity
+        {
+            Nazwa = "Cudza wyprawa",
+            Lokalizacja = "Bór",
+            DataOd = new DateTime(2026, 9, 2, 8, 0, 0, DateTimeKind.Utc),
+            DataDo = new DateTime(2026, 9, 2, 16, 0, 0, DateTimeKind.Utc),
+            Status = GrzybobranieStatus.PLANOWANE,
+            CreatedById = otherUser.Id,
+        };
+        _context.Grzybobrania.AddRange(joinedForay, otherForay);
+        await _context.SaveChangesAsync();
+
+        _context.GrzybobranieMembers.Add(new GrzybobranieMemberEntity
+        {
+            GrzybobranieId = joinedForay.Id,
+            GrzybiarzId = currentUser.Id,
+            Rola = RolaWGrzybobraniu.Grzybiarz,
+            JoinedAtUtc = DateTime.UtcNow,
+        });
+        await _context.SaveChangesAsync();
+
+        var standaloneAssigned = Create("Standalone assigned");
+        standaloneAssigned.CreatedById = otherUser.Id;
+        standaloneAssigned.AssignedToId = currentUser.Id;
+        await _repository.AddAsync(standaloneAssigned);
+
+        var standaloneCreated = Create("Standalone created");
+        standaloneCreated.CreatedById = currentUser.Id;
+        await _repository.AddAsync(standaloneCreated);
+
+        var taskInJoinedForay = Create("In joined foray");
+        taskInJoinedForay.GrzybobranieId = joinedForay.Id;
+        taskInJoinedForay.CreatedById = otherUser.Id;
+        taskInJoinedForay.AssignedToId = otherUser.Id;
+        await _repository.AddAsync(taskInJoinedForay);
+
+        var taskInOtherForay = Create("In other foray");
+        taskInOtherForay.GrzybobranieId = otherForay.Id;
+        taskInOtherForay.CreatedById = otherUser.Id;
+        await _repository.AddAsync(taskInOtherForay);
+
+        var otherStandalone = Create("Other standalone");
+        otherStandalone.CreatedById = otherUser.Id;
+        otherStandalone.AssignedToId = otherUser.Id;
+        await _repository.AddAsync(otherStandalone);
+
+        return currentUser.Id;
     }
 }

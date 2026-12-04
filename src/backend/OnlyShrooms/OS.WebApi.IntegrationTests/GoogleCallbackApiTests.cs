@@ -1,7 +1,9 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using OS.WebApiDto;
 
@@ -33,7 +35,7 @@ public sealed class GoogleCallbackApiTests
         var exchange = await client.PostAsJsonAsync("/api/auth/exchange", new ExchangeCodeRequest { Code = code });
         var token = (await exchange.Content.ReadFromJsonAsync<TokenResponse>())!.Token;
         using var me = new HttpRequestMessage(HttpMethod.Get, "/api/grzybiarze/me");
-        me.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        me.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var response = await client.SendAsync(me);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
@@ -52,7 +54,7 @@ public sealed class GoogleCallbackApiTests
 
     private sealed class ShortSecretApiFactory : ApiFactory
     {
-        protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
             builder.UseSetting("Jwt:Secret", "too-short");
@@ -109,7 +111,7 @@ public sealed class GoogleCallbackApiTests
         var jwt = new JwtSecurityTokenHandler { MapInboundClaims = false }.ReadJwtToken(body!.Token);
         var types = jwt.Claims.Select(c => c.Type).Where(t => t is not ("iss" or "aud" or "exp")).ToList();
         CollectionAssert.AreEquivalent(
-            new[] { ClaimTypes.NameIdentifier, ClaimTypes.Email, ClaimTypes.GivenName, ClaimTypes.Surname, ClaimTypes.Name },
+            new[] { ClaimTypes.NameIdentifier, ClaimTypes.Email, ClaimTypes.GivenName, ClaimTypes.Surname, ClaimTypes.Name, ClaimTypes.Role },
             types);
     }
 }

@@ -9,8 +9,78 @@ internal sealed class ZadanieService(
     IGrzybobranieRepository grzybobranieRepository,
     IGrzybiarzRepository grzybiarzRepository) : IZadanieService
 {
-    public Task<IReadOnlyList<Zadanie>> GetAllAsync(CancellationToken cancellationToken = default)
-        => repository.GetAllAsync(cancellationToken);
+    public Task<IReadOnlyList<Zadanie>> GetAllAsync(
+        UserContext user,
+        bool assignedToMe = false,
+        bool createdByMe = false,
+        CancellationToken cancellationToken = default)
+        => repository.GetAllAsync(user, assignedToMe, createdByMe, cancellationToken);
+
+    public async Task<Zadanie?> GetByIdAsync(int id, UserContext user, CancellationToken cancellationToken = default)
+    {
+        var task = await repository.GetByIdAsync(id, cancellationToken);
+        return task is not null && await CanViewAsync(task, user, cancellationToken) ? task : null;
+    }
+
+    public async Task<Zadanie> CreateAsync(Zadanie zadanie, UserContext user, CancellationToken cancellationToken = default)
+    {
+        var newTask = new Zadanie
+        {
+            Nazwa = zadanie.Nazwa,
+            Opis = zadanie.Opis,
+            GrzybobranieId = zadanie.GrzybobranieId,
+            AssignedToId = zadanie.AssignedToId,
+            CreatedById = user.UserId,
+            Status = zadanie.Status,
+        };
+        if (newTask.GrzybobranieId is { } eventId
+            && await grzybobranieRepository.GetByIdAsync(eventId, cancellationToken) is null)
+            throw new ValidationFailedException($"Grzybobranie {eventId} nie istnieje.");
+        if (newTask.GrzybobranieId is { } eventIdForMembership
+            && user.Rola != RolaUzytkownika.Admin
+            && !await grzybobranieRepository.IsMemberAsync(eventIdForMembership, user.UserId, cancellationToken))
+            throw new ForbiddenException("Tylko uczestnik grzybobrania może dodawać do niego zadania.");
+        return await CreateAsync(newTask, cancellationToken);
+    }
+
+    public async Task<Zadanie?> UpdateAsync(int id, Zadanie zadanie, UserContext user, CancellationToken cancellationToken = default, bool updateGrzybobranieId = true, bool updateAssignedToId = true)
+    {
+        var existing = await repository.GetByIdAsync(id, cancellationToken);
+        if (existing is null)
+            return null;
+        if (!await CanManageAsync(existing, user, cancellationToken))
+            throw new ForbiddenException("Nie masz uprawnień do edycji tego zadania.");
+        if (updateGrzybobranieId && zadanie.GrzybobranieId is { } targetEvent)
+        {
+            if (await grzybobranieRepository.GetByIdAsync(targetEvent, cancellationToken) is null)
+                throw new ValidationFailedException($"Grzybobranie {targetEvent} nie istnieje.");
+            if (user.Rola != RolaUzytkownika.Admin
+                && !await grzybobranieRepository.IsMemberAsync(targetEvent, user.UserId, cancellationToken))
+                throw new ForbiddenException("Tylko uczestnik grzybobrania może przypisywać do niego zadania.");
+        }
+        return await UpdateAsync(id, zadanie, cancellationToken,
+            updateGrzybobranieId,
+            updateAssignedToId,
+            authorizedCreatedById: existing.CreatedById);
+    }
+
+    private async Task<bool> CanViewAsync(Zadanie task, UserContext user, CancellationToken cancellationToken)
+    {
+        if (user.Rola == RolaUzytkownika.Admin)
+            return true;
+        if (task.GrzybobranieId is { } eventId)
+            return await grzybobranieRepository.IsMemberAsync(eventId, user.UserId, cancellationToken);
+        return task.CreatedById == user.UserId || task.AssignedToId == user.UserId;
+    }
+
+    private async Task<bool> CanManageAsync(Zadanie task, UserContext user, CancellationToken cancellationToken)
+    {
+        if (user.Rola == RolaUzytkownika.Admin)
+            return true;
+        if (task.GrzybobranieId is { } eventId)
+            return await grzybobranieRepository.IsMemberAsync(eventId, user.UserId, cancellationToken);
+        return task.CreatedById == user.UserId;
+    }
 
     public Task<IReadOnlyList<Zadanie>> GetFilteredAsync(
         int userId,
@@ -46,7 +116,7 @@ internal sealed class ZadanieService(
         {
             return null;
         }
-        if (existing.CreatedById is int createdById
+        if (existing.CreatedById is { } createdById
             && createdById != authorizedCreatedById)
         {
             throw new ForbiddenException("You are not allowed to edit this task.");
@@ -57,7 +127,7 @@ internal sealed class ZadanieService(
 
         if (normalized.Status == ZadanieStatus.Zarchiwizowane)
         {
-            normalized.GrzybobranieId = null;
+            normalized.GrzybobranieId = existing.GrzybobranieId;
             updateGrzybobranieId = true;
         }
 
@@ -78,10 +148,11 @@ internal sealed class ZadanieService(
 
     private async Task ValidateGrzybobranieAsync(int? grzybobranieId, CancellationToken cancellationToken)
     {
-        if (grzybobranieId is not int id)
+        if (grzybobranieId is not { } id)
         {
             return;
         }
+
 
         if (await grzybobranieRepository.GetByIdAsync(id, cancellationToken) is null)
         {
@@ -91,7 +162,7 @@ internal sealed class ZadanieService(
 
     private async Task ValidateAssignedToAsync(int? assignedToId, CancellationToken cancellationToken)
     {
-        if (assignedToId is not int id)
+        if (assignedToId is not { } id)
         {
             return;
         }
@@ -104,7 +175,7 @@ internal sealed class ZadanieService(
 
     private async Task ValidateCreatedByAsync(int? createdById, CancellationToken cancellationToken)
     {
-        if (createdById is not int id)
+        if (createdById is not { } id)
         {
             throw new ValidationFailedException("CreatedById is required.");
         }
@@ -117,7 +188,7 @@ internal sealed class ZadanieService(
 
     private static Zadanie Normalize(Zadanie source)
     {
-        var nazwa = source.Nazwa?.Trim();
+        var nazwa = source.Nazwa.Trim();
         if (string.IsNullOrEmpty(nazwa))
         {
             throw new ValidationFailedException("Nazwa is required.");

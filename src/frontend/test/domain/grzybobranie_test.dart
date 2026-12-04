@@ -15,15 +15,15 @@ void main() {
         'dataDo': '2026-10-02',
         'futureField': 'keep-me',
         'zadania': [
-          {
-            'zadanieId': 1,
-            'nazwa': 'Kosze',
-            'opis': 'x',
-            'grzybobranieId': 7,
-          },
+          {'zadanieId': 1, 'nazwa': 'Kosze', 'opis': 'x', 'grzybobranieId': 7},
         ],
         'czlonkowie': [
-          {'grzybiarzId': 'u1', 'imie': 'A', 'nazwisko': 'B'},
+          {
+            'grzybiarzId': 2,
+            'imie': 'A',
+            'nazwisko': 'B',
+            'rola': 'Organizator',
+          },
         ],
       });
 
@@ -36,17 +36,15 @@ void main() {
       expect(g.zadania, hasLength(1));
       expect(g.zadania.first.nazwa, 'Kosze');
       expect(g.czlonkowie.first.displayName, 'A B');
+      expect(g.czlonkowie.first.id, '2');
+      expect(g.czlonkowie.first.rola, 'Organizator');
     });
 
     test('toJson round-trips flexible fields', () {
       final original = Grzybobranie(
         id: '9',
         nazwa: 'Round',
-        fields: {
-          'opis': 'o',
-          'status': 'PLANOWANE',
-          'custom': 42,
-        },
+        fields: {'opis': 'o', 'status': 'PLANOWANE', 'custom': 42},
       );
 
       final restored = Grzybobranie.fromJson(original.toJson());

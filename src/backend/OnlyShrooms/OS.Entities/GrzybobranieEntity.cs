@@ -15,4 +15,5 @@ public class GrzybobranieEntity
     public DateTime DataDo { get; set; }
 
     public GrzybobranieStatus Status { get; set; }
+    public int? CreatedById { get; set; }
 }

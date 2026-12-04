@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
@@ -7,12 +8,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using OS.Interfaces.Services;
 using OS.Repository.DependencyInjection;
+using OS.Services;
 using OS.Services.DependencyInjection;
 using OS.WebApi.Controllers;
 using OS.WebApi.Hubs;
-using OS.Services;
 using OS.WebApi.Infrastructure;
-using Microsoft.AspNetCore.Authentication;
 
 var builder = WebApplication.CreateBuilder(args);
 StartupConfigurationCheck.EnsureConfigured(builder.Configuration);
@@ -29,6 +29,8 @@ builder.Services
 builder.Services.AddSignalR();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ValidationFailedExceptionHandler>();
+builder.Services.AddScoped<CurrentUserResolver>();
+builder.Services.AddScoped<RequireCurrentUserFilter>();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("LocalFrontend", policy =>
@@ -123,7 +125,7 @@ builder.Services.AddRateLimiter(options =>
 
 var jwtSecret = builder.Configuration["Jwt:Secret"]
     ?? throw new InvalidOperationException("Jwt:Secret is not configured.");
-var jwtSecretBytes = System.Text.Encoding.UTF8.GetBytes(jwtSecret);
+var jwtSecretBytes = Encoding.UTF8.GetBytes(jwtSecret);
 if (jwtSecretBytes.Length < 32)
 {
     throw new InvalidOperationException(
@@ -157,6 +159,17 @@ builder.Services
     })
     .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
     {
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(accessToken)
+                    && context.HttpContext.Request.Path.StartsWithSegments("/hubs/chat"))
+                    context.Token = accessToken;
+                return Task.CompletedTask;
+            },
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,

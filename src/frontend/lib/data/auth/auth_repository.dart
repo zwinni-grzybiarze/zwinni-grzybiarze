@@ -23,6 +23,11 @@ abstract class AuthRepository {
     required String token,
     required String newPassword,
   });
+  Future<Grzybiarz> updateProfile({
+    required String imie,
+    required String nazwisko,
+    String? email,
+  }) async => throw UnsupportedError('Profile updates are not supported.');
   Future<void> signOut();
   Future<void> restoreSession();
 }

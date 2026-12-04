@@ -1,19 +1,32 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.Authorization;
 using OS.Interfaces.Services;
 using OS.Model;
+using OS.WebApi.Infrastructure;
 using OS.WebApi.Mapping;
 
 namespace OS.WebApi.Hubs;
 
-/// <summary>
-/// Temporary identity: senderId/senderName come from the negotiate query string
-/// until JWT/Google auth lands (#8 / #39). Do not treat this as security.
-/// </summary>
-public sealed class ChatHub(IChatService chatService) : Hub
+[Authorize]
+public sealed class ChatHub(IChatService chatService, CurrentUserResolver currentUserResolver) : Hub
 {
     public async Task JoinRoom(string roomId)
     {
         var normalized = NormalizeRoomIdOrThrow(roomId);
+        var caller = await ResolveCallerAsync();
+        try
+        {
+            await chatService.GetHistoryAsync(normalized, caller, limit: 1);
+        }
+        catch (ValidationFailedException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+        catch (ForbiddenException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
         await Groups.AddToGroupAsync(Context.ConnectionId, normalized);
     }
 
@@ -25,20 +38,10 @@ public sealed class ChatHub(IChatService chatService) : Hub
 
     public async Task SendMessage(string roomId, string body)
     {
-        var http = Context.GetHttpContext()
-            ?? throw new HubException("Missing HTTP context.");
-
-        var senderId = http.Request.Query["senderId"].FirstOrDefault();
-        var senderName = http.Request.Query["senderName"].FirstOrDefault();
-
-        if (string.IsNullOrWhiteSpace(senderId) || string.IsNullOrWhiteSpace(senderName))
-        {
-            throw new HubException("senderId and senderName query parameters are required.");
-        }
-
         try
         {
-            var message = await chatService.SendAsync(roomId, senderId, senderName, body);
+            var caller = await ResolveCallerAsync();
+            var message = await chatService.SendAsync(roomId, body, caller);
             var dto = ChatMessageDtoMapper.ToResponse(message);
             await Clients.Group(message.RoomId).SendAsync("ReceiveMessage", dto);
         }
@@ -46,6 +49,17 @@ public sealed class ChatHub(IChatService chatService) : Hub
         {
             throw new HubException(ex.Message);
         }
+        catch (ForbiddenException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+    }
+
+    private async Task<UserContext> ResolveCallerAsync()
+    {
+        var user = await currentUserResolver.ResolveAsync(Context.User)
+            ?? throw new HubException("A registered user profile is required.");
+        return new UserContext(user.Id, user.Rola);
     }
 
     private static string NormalizeRoomIdOrThrow(string? roomId)

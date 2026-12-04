@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using OS.Interfaces.Repositories;
+using OS.Interfaces.Services;
 using OS.Model;
 
 namespace OS.WebApi.IntegrationTests;
@@ -44,26 +45,23 @@ public sealed partial class GrzybiarzApiTests
     [TestMethod]
     public async Task List_Authenticated_ReturnsMinimalUserDetails()
     {
-        using var factory = _factory.CreateAuthenticatedFactory("viewer@example.test");
-        using var client = factory.CreateClient();
-        await using var scope = factory.Services.CreateAsyncScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IGrzybiarzRepository>();
-        await repository.AddAsync(new Grzybiarz
-        {
-            Email = "listed@example.test",
-            Imie = "Ada",
-            Nazwisko = "Las",
-            EmailConfirmed = true,
-        });
-
-        var users = await client.GetFromJsonAsync<JsonElement[]>("/api/grzybiarze");
+        var auth = await _factory.CreateJwtClientAsync(
+            email: "test@example.test",
+            imie: "Ada",
+            nazwisko: "Las");
+        using var client = auth.Client;
+        var users = await auth.Client.GetFromJsonAsync<JsonElement[]>("/api/grzybiarze");
 
         Assert.IsNotNull(users);
-        var user = users.Single();
+        var user = users.Single(u => u.GetProperty("grzybiarzId").GetInt32() == auth.User.Id);
         Assert.AreEqual("Ada", user.GetProperty("imie").GetString());
         Assert.AreEqual("Las", user.GetProperty("nazwisko").GetString());
-        Assert.IsTrue(user.GetProperty("grzybiarzId").GetInt32() > 0);
+        Assert.AreEqual("Uzytkownik", user.GetProperty("rola").GetString());
         Assert.IsFalse(user.TryGetProperty("email", out _));
+
+        var single = await auth.Client.GetFromJsonAsync<JsonElement>($"/api/grzybiarze/{auth.User.Id}");
+        Assert.AreEqual("Uzytkownik", single.GetProperty("rola").GetString());
+        Assert.IsFalse(single.TryGetProperty("email", out _));
     }
 
 
@@ -89,23 +87,23 @@ public sealed partial class GrzybiarzApiTests
     }
 
     [TestMethod]
-    public async Task GetMe_Authenticated_UserNotInDatabase_Returns404()
+    public async Task GetMe_Authenticated_UserNotInDatabase_Returns403()
     {
         using var authClient = _factory.CreateAuthenticatedClient("nieznany@example.com");
 
         var response = await authClient.GetAsync("/api/grzybiarze/me");
 
-        Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [TestMethod]
-    public async Task GetMe_AuthenticatedButNoEmailClaim_Returns401()
+    public async Task GetMe_AuthenticatedButNoEmailClaim_Returns403()
     {
         using var authClient = _factory.CreateAuthenticatedClient(email: null);
 
         var response = await authClient.GetAsync("/api/grzybiarze/me");
 
-        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [TestMethod]
@@ -168,6 +166,246 @@ public sealed partial class GrzybiarzApiTests
         Assert.AreEqual(HttpStatusCode.NotFound, removedByEmail.StatusCode);
     }
 
+    [TestMethod]
+    public async Task UpdateMe_ValidProfile_UpdatesNameAndPersists()
+    {
+        var email = $"profile-{Guid.NewGuid():N}@example.com";
+        var (client, _, _) = await _factory.CreateJwtClientAsync(email: email, imie: "Jan", nazwisko: "Stary");
+        using (client)
+        {
+            var response = await client.PutAsJsonAsync("/api/grzybiarze/me", new
+            {
+                imie = "Marek",
+                nazwisko = "Nowy",
+            });
+
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            var updated = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.AreEqual("Marek", updated.GetProperty("imie").GetString());
+            Assert.AreEqual("Nowy", updated.GetProperty("nazwisko").GetString());
+            Assert.AreEqual(email, updated.GetProperty("email").GetString());
+            Assert.AreEqual(JsonValueKind.Null, updated.GetProperty("pendingEmail").ValueKind);
+            Assert.IsFalse(updated.GetProperty("isGoogleAccount").GetBoolean());
+
+            var persisted = await client.GetFromJsonAsync<JsonElement>("/api/grzybiarze/me");
+            Assert.AreEqual("Marek", persisted.GetProperty("imie").GetString());
+            Assert.AreEqual("Nowy", persisted.GetProperty("nazwisko").GetString());
+        }
+    }
+
+    [TestMethod]
+    public async Task UpdateMe_NewEmail_SetsPendingEmailAndConfirmsViaAuthEndpoint()
+    {
+        var oldEmail = $"old-{Guid.NewGuid():N}@example.com";
+        var newEmail = $"new-{Guid.NewGuid():N}@example.com";
+        var (client, _, _) = await _factory.CreateJwtClientAsync(email: oldEmail, imie: "Anna", nazwisko: "Borowik");
+        using (client)
+        {
+            var updateResponse = await client.PutAsJsonAsync("/api/grzybiarze/me", new
+            {
+                imie = "Anna",
+                nazwisko = "Borowik",
+                email = newEmail,
+            });
+
+            Assert.AreEqual(HttpStatusCode.OK, updateResponse.StatusCode);
+            var updated = await updateResponse.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.AreEqual(oldEmail, updated.GetProperty("email").GetString());
+            Assert.AreEqual(newEmail, updated.GetProperty("pendingEmail").GetString());
+
+            await ConfirmFromSentEmailAsync(newEmail);
+
+            var confirmed = await client.GetFromJsonAsync<JsonElement>("/api/grzybiarze/me");
+            Assert.AreEqual(newEmail, confirmed.GetProperty("email").GetString());
+            Assert.AreEqual(JsonValueKind.Null, confirmed.GetProperty("pendingEmail").ValueKind);
+        }
+    }
+
+    [TestMethod]
+    public async Task UpdateMe_GoogleAccountEmailChange_Returns400AndDoesNotSendEmail()
+    {
+        var originalEmail = $"google-{Guid.NewGuid():N}@example.com";
+        var attemptedEmail = $"google-new-{Guid.NewGuid():N}@example.com";
+
+        string token;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<IGrzybiarzRepository>();
+            var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
+            var googleUser = await repo.AddAsync(new Grzybiarz
+            {
+                Email = originalEmail,
+                GoogleSubject = $"sub-{Guid.NewGuid():N}",
+                Imie = "Gosia",
+                Nazwisko = "Google",
+                EmailConfirmed = true,
+                Rola = RolaUzytkownika.Uzytkownik,
+            });
+            token = auth.CreateJwt(googleUser);
+        }
+
+        using var googleClient = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+        });
+        googleClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await googleClient.PutAsJsonAsync("/api/grzybiarze/me", new
+        {
+            imie = "Gosia",
+            nazwisko = "Google",
+            email = attemptedEmail,
+        });
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.IsNull(_factory.Emails.LastFor(attemptedEmail));
+
+        var profile = await googleClient.GetFromJsonAsync<JsonElement>("/api/grzybiarze/me");
+        Assert.AreEqual(originalEmail, profile.GetProperty("email").GetString());
+        Assert.AreEqual(JsonValueKind.Null, profile.GetProperty("pendingEmail").ValueKind);
+        Assert.IsTrue(profile.GetProperty("isGoogleAccount").GetBoolean());
+    }
+
+    [TestMethod]
+    public async Task UpdateByAdmin_RegularUser_Returns403()
+    {
+        var (regularClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Uzytkownik);
+        var (targetClient, target, _) = await _factory.CreateJwtClientAsync(imie: "Cel", nazwisko: "Oryginalny");
+        using (regularClient)
+        using (targetClient)
+        {
+            var response = await regularClient.PutAsJsonAsync($"/api/grzybiarze/{target.Id}", new
+            {
+                imie = "Zmieniony",
+                nazwisko = "Haker",
+            });
+
+            Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+
+            var unchanged = await targetClient.GetFromJsonAsync<JsonElement>("/api/grzybiarze/me");
+            Assert.AreEqual("Cel", unchanged.GetProperty("imie").GetString());
+            Assert.AreEqual("Oryginalny", unchanged.GetProperty("nazwisko").GetString());
+        }
+    }
+
+    [TestMethod]
+    public async Task UpdateRole_RegularUser_Returns403()
+    {
+        var (regularClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Uzytkownik);
+        var (targetClient, target, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Uzytkownik);
+        using (regularClient)
+        using (targetClient)
+        {
+            var response = await regularClient.PutAsJsonAsync($"/api/grzybiarze/{target.Id}/role", new
+            {
+                rola = "Admin",
+            });
+
+            Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+
+            var unchanged = await targetClient.GetFromJsonAsync<JsonElement>("/api/grzybiarze/me");
+            Assert.AreEqual("Uzytkownik", unchanged.GetProperty("rola").GetString());
+        }
+    }
+
+    [TestMethod]
+    public async Task DeleteByAdmin_RegularUser_Returns403()
+    {
+        var (regularClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Uzytkownik);
+        var (targetClient, target, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Uzytkownik);
+        using (regularClient)
+        using (targetClient)
+        {
+            var response = await regularClient.DeleteAsync($"/api/grzybiarze/{target.Id}");
+
+            Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+
+            var stillExists = await targetClient.GetAsync("/api/grzybiarze/me");
+            Assert.AreEqual(HttpStatusCode.OK, stillExists.StatusCode);
+        }
+    }
+
+    [TestMethod]
+    public async Task UpdateByAdmin_AdminUser_UpdatesTargetProfile()
+    {
+        var (adminClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        var (targetClient, target, _) = await _factory.CreateJwtClientAsync(imie: "Stare", nazwisko: "Dane");
+        using (adminClient)
+        using (targetClient)
+        {
+            var response = await adminClient.PutAsJsonAsync($"/api/grzybiarze/{target.Id}", new
+            {
+                imie = "Zaktualizowane",
+                nazwisko = "PrzezAdmina",
+            });
+
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            var updated = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.AreEqual("Zaktualizowane", updated.GetProperty("imie").GetString());
+            Assert.AreEqual("PrzezAdmina", updated.GetProperty("nazwisko").GetString());
+
+            var persisted = await targetClient.GetFromJsonAsync<JsonElement>("/api/grzybiarze/me");
+            Assert.AreEqual("Zaktualizowane", persisted.GetProperty("imie").GetString());
+            Assert.AreEqual("PrzezAdmina", persisted.GetProperty("nazwisko").GetString());
+        }
+    }
+
+    [TestMethod]
+    public async Task UpdateRole_AdminUser_UpdatesTargetRole()
+    {
+        var (adminClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        var (targetClient, target, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Uzytkownik);
+        using (adminClient)
+        using (targetClient)
+        {
+            var response = await adminClient.PutAsJsonAsync($"/api/grzybiarze/{target.Id}/role", new
+            {
+                rola = "Admin",
+            });
+
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            var updated = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.AreEqual("Admin", updated.GetProperty("rola").GetString());
+
+            var targetMe = await targetClient.GetFromJsonAsync<JsonElement>("/api/grzybiarze/me");
+            Assert.AreEqual("Admin", targetMe.GetProperty("rola").GetString());
+        }
+    }
+
+    [TestMethod]
+    public async Task DeleteByAdmin_AdminUser_DeletesTargetAndReturns204()
+    {
+        var (adminClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        var (targetClient, target, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Uzytkownik);
+        using (adminClient)
+        using (targetClient)
+        {
+            var deleteResponse = await adminClient.DeleteAsync($"/api/grzybiarze/{target.Id}");
+            Assert.AreEqual(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+
+            var getById = await adminClient.GetAsync($"/api/grzybiarze/{target.Id}");
+            Assert.AreEqual(HttpStatusCode.NotFound, getById.StatusCode);
+
+            var targetMe = await targetClient.GetAsync("/api/grzybiarze/me");
+            Assert.AreEqual(HttpStatusCode.Forbidden, targetMe.StatusCode);
+        }
+    }
+
+    [TestMethod]
+    public async Task DeleteByAdmin_SelfDelete_Returns403AndKeepsAccount()
+    {
+        var (adminClient, admin, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        using (adminClient)
+        {
+            var response = await adminClient.DeleteAsync($"/api/grzybiarze/{admin.Id}");
+
+            Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+
+            var me = await adminClient.GetAsync("/api/grzybiarze/me");
+            Assert.AreEqual(HttpStatusCode.OK, me.StatusCode);
+        }
+    }
+
     private async Task<string> RegisterConfirmAndLoginAsync(
         string email,
         string password,
@@ -183,8 +421,18 @@ public sealed partial class GrzybiarzApiTests
         });
         Assert.AreEqual(HttpStatusCode.Created, register.StatusCode);
 
+        await ConfirmFromSentEmailAsync(email);
+
+        var login = await _client.PostAsJsonAsync("/api/auth/login", new { email, password });
+        Assert.AreEqual(HttpStatusCode.OK, login.StatusCode);
+        var body = await login.Content.ReadFromJsonAsync<JsonElement>();
+        return body.GetProperty("token").GetString()!;
+    }
+
+    private async Task ConfirmFromSentEmailAsync(string email)
+    {
         var sent = _factory.Emails.LastFor(email);
-        Assert.IsNotNull(sent);
+        Assert.IsNotNull(sent, $"Expected confirmation email to {email}");
         var confirmUri = new Uri(UrlRegex().Match(sent.TextBody).Value);
         var redirect = await _client.GetAsync(confirmUri.PathAndQuery);
         Assert.AreEqual(HttpStatusCode.Redirect, redirect.StatusCode);
@@ -194,11 +442,6 @@ public sealed partial class GrzybiarzApiTests
 
         var confirm = await _client.PostAsJsonAsync("/api/auth/confirm-email", new { token });
         Assert.AreEqual(HttpStatusCode.OK, confirm.StatusCode);
-
-        var login = await _client.PostAsJsonAsync("/api/auth/login", new { email, password });
-        Assert.AreEqual(HttpStatusCode.OK, login.StatusCode);
-        var body = await login.Content.ReadFromJsonAsync<JsonElement>();
-        return body.GetProperty("token").GetString()!;
     }
 
     [GeneratedRegex(@"https?://\S+")]

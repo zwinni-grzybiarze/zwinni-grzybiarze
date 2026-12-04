@@ -10,6 +10,8 @@ public class GrzybiarzEntity
 
     public string? PasswordHash { get; set; }
     public bool EmailConfirmed { get; set; }
+    public string? PendingEmail { get; set; }
+    public RolaUzytkownika Rola { get; set; } = RolaUzytkownika.Uzytkownik;
 
     public string? EmailConfirmationTokenHash { get; set; }
     public DateTime? EmailConfirmationTokenExpiresUtc { get; set; }
