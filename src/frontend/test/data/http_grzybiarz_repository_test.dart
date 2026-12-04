@@ -24,9 +24,45 @@ void main() {
       expect(users.single.email, isNull);
     },
   );
+
+  test('delete sends DELETE request to user endpoint', () async {
+    final adapter = _GrzybiarzeAdapter();
+    final repository = HttpGrzybiarzRepository(
+      Dio(BaseOptions(baseUrl: 'https://example.test'))
+        ..httpClientAdapter = adapter,
+    );
+
+    await repository.delete('17');
+
+    expect(adapter.requestedMethod, 'DELETE');
+    expect(adapter.requestedPath, '/api/grzybiarze/17');
+  });
+
+  test('delete throws server detail message on 403', () async {
+    final adapter = _GrzybiarzeAdapter(deleteStatus: 403);
+    final repository = HttpGrzybiarzRepository(
+      Dio(BaseOptions(baseUrl: 'https://example.test'))
+        ..httpClientAdapter = adapter,
+    );
+
+    await expectLater(
+      repository.delete('17'),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          'Administrator nie może usunąć własnego konta.',
+        ),
+      ),
+    );
+  });
 }
 
 class _GrzybiarzeAdapter implements HttpClientAdapter {
+  _GrzybiarzeAdapter({this.deleteStatus = 204});
+
+  final int deleteStatus;
+  String? requestedMethod;
   String? requestedPath;
 
   @override
@@ -35,7 +71,22 @@ class _GrzybiarzeAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    requestedMethod = options.method;
     requestedPath = options.path;
+    if (options.method == 'DELETE') {
+      if (deleteStatus == 403) {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'detail': 'Administrator nie może usunąć własnego konta.',
+          }),
+          403,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      return ResponseBody.fromString('', deleteStatus);
+    }
     return ResponseBody.fromString(
       jsonEncode([
         {'grzybiarzId': 17, 'imie': 'Ada', 'nazwisko': 'Las'},

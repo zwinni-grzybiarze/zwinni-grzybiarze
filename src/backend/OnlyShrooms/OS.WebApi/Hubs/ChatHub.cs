@@ -14,15 +14,25 @@ public sealed class ChatHub(IChatService chatService, CurrentUserResolver curren
     {
         var normalized = NormalizeRoomIdOrThrow(roomId);
         var caller = await ResolveCallerAsync();
-        await chatService.GetHistoryAsync(normalized, caller, limit: 1);
+        try
+        {
+            await chatService.GetHistoryAsync(normalized, caller, limit: 1);
+        }
+        catch (ValidationFailedException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+        catch (ForbiddenException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
         await Groups.AddToGroupAsync(Context.ConnectionId, normalized);
     }
 
     public async Task LeaveRoom(string roomId)
     {
         var normalized = NormalizeRoomIdOrThrow(roomId);
-        var caller = await ResolveCallerAsync();
-        await chatService.GetHistoryAsync(normalized, caller, limit: 1);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, normalized);
     }
 
@@ -45,9 +55,12 @@ public sealed class ChatHub(IChatService chatService, CurrentUserResolver curren
         }
     }
 
-    private async Task<UserContext> ResolveCallerAsync() =>
-        await currentUserResolver.ResolveContextAsync(Context.User)
-        ?? throw new HubException("A registered user profile is required.");
+    private async Task<UserContext> ResolveCallerAsync()
+    {
+        var user = await currentUserResolver.ResolveAsync(Context.User)
+            ?? throw new HubException("A registered user profile is required.");
+        return new UserContext(user.Id, user.Rola);
+    }
 
     private static string NormalizeRoomIdOrThrow(string? roomId)
     {

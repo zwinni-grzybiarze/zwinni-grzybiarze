@@ -5,7 +5,11 @@ namespace OS.Interfaces.Repositories;
 public interface IZadanieRepository
 {
     Task<IReadOnlyList<Zadanie>> GetAllAsync(CancellationToken cancellationToken = default);
-
+    Task<IReadOnlyList<Zadanie>> GetAllAsync(
+        UserContext user,
+        bool assignedToMe = false,
+        bool createdByMe = false,
+        CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Zadanie>> GetFilteredAsync(
         int userId,
         bool assignedToMe,

@@ -1,7 +1,11 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using OS.Entities;
 using OS.Model;
 using OS.Repository.Repositories;
+using GrzybobranieStatus = OS.Model.GrzybobranieStatus;
+using RolaUzytkownika = OS.Model.RolaUzytkownika;
+using RolaWGrzybobraniu = OS.Model.RolaWGrzybobraniu;
 
 namespace OS.Repository.Tests;
 
@@ -11,6 +15,7 @@ public sealed class GrzybobranieRepositoryTests
     private SqliteConnection _connection = null!;
     private OsDbContext _context = null!;
     private GrzybobranieRepository _repository = null!;
+    private readonly UserContext _caller = new(1, RolaUzytkownika.Uzytkownik);
 
     [TestInitialize]
     public async Task Initialize()
@@ -82,8 +87,7 @@ public sealed class GrzybobranieRepositoryTests
     {
         await _repository.AddAsync(Create("Pierwsze"));
         await _repository.AddAsync(Create("Drugie"));
-
-        var all = await _repository.GetAllAsync();
+        var all = await _repository.GetAllAsync(new UserContext(1, RolaUzytkownika.Admin));
 
         CollectionAssert.AreEquivalent(new[] { "Pierwsze", "Drugie" }, all.Select(g => g.Nazwa).ToArray());
     }

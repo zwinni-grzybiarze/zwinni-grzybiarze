@@ -43,9 +43,10 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
     final grzybobranieId = zadanie?.grzybobranieId;
     final user = ref.read(authControllerProvider).user;
     _canManage =
-        grzybobranieId == null &&
-        user != null &&
-        zadanie?.createdById == user.id;
+        user?.isAdmin == true ||
+        (grzybobranieId == null &&
+            user != null &&
+            zadanie?.createdById == user.id);
     try {
       _grzybiarze = await ref.read(grzybiarzRepositoryProvider).list();
     } catch (error) {

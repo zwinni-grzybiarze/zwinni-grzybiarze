@@ -253,9 +253,16 @@ class GoogleAuthRepository implements AuthRepository {
         'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname';
     const emailClaim =
         'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress';
+    const roleClaim =
+        'http://schemas.microsoft.com/ws/2005/05/identity/claims/role';
 
     final id = (payload[nameId] ?? payload['sub'])?.toString();
     if (id == null || id.isEmpty) return null;
+
+    final rawRole = payload[roleClaim] ?? payload['role'];
+    final rola = rawRole is String && rawRole.isNotEmpty
+        ? rawRole
+        : 'Uzytkownik';
 
     return Grzybiarz(
       id: id,
@@ -263,6 +270,7 @@ class GoogleAuthRepository implements AuthRepository {
       nazwisko: (payload[surname] ?? '').toString(),
       email: (payload[emailClaim] ?? payload['email'] ?? fallbackEmail)
           ?.toString(),
+      rola: rola,
     );
   }
 

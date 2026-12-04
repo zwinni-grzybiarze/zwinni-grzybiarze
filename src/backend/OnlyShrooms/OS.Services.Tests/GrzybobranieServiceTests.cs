@@ -7,6 +7,7 @@ public sealed class GrzybobranieServiceTests
 {
     private FakeGrzybobranieRepository _repository = null!;
     private GrzybobranieService _service = null!;
+    private readonly UserContext _caller = new(1, RolaUzytkownika.Uzytkownik);
 
     [TestInitialize]
     public void Initialize()
@@ -34,7 +35,8 @@ public sealed class GrzybobranieServiceTests
         input.Lokalizacja = "  Las  ";
         input.Opis = "   ";
 
-        var created = await _service.CreateAsync(input);
+        var created = await _service.CreateAsync(input, _caller)
+            ;
 
         Assert.AreEqual(1, created.Id);
         Assert.AreEqual("Borowiki", created.Nazwa);
@@ -48,7 +50,8 @@ public sealed class GrzybobranieServiceTests
         var input = Valid();
         input.DataDo = input.DataOd;
 
-        var created = await _service.CreateAsync(input);
+        var created = await _service.CreateAsync(input, _caller)
+            ;
 
         Assert.AreEqual(created.DataOd, created.DataDo);
     }
@@ -59,7 +62,8 @@ public sealed class GrzybobranieServiceTests
         var input = Valid();
         input.DataDo = input.DataOd.AddMinutes(-1);
 
-        await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.CreateAsync(input));
+        await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.CreateAsync(input, _caller)
+            );
         Assert.IsNull(_repository.LastAdded);
     }
 
@@ -71,7 +75,8 @@ public sealed class GrzybobranieServiceTests
         var input = Valid();
         input.Nazwa = nazwa;
 
-        await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.CreateAsync(input));
+        await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.CreateAsync(input, _caller)
+            );
     }
 
     [TestMethod]
@@ -82,18 +87,20 @@ public sealed class GrzybobranieServiceTests
         var input = Valid();
         input.Lokalizacja = lokalizacja;
 
-        await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.CreateAsync(input));
+        await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.CreateAsync(input, _caller)
+            );
     }
 
     [TestMethod]
     public async Task UpdateAsync_UsesRouteIdAndSavesChanges()
     {
-        var created = await _service.CreateAsync(Valid());
+        var created = await _service.CreateAsync(Valid(), _caller)
+            ;
 
         var changes = Valid();
         changes.Id = 777;
         changes.Status = GrzybobranieStatus.ODROCZONE;
-        var updated = await _service.UpdateAsync(created.Id, changes);
+        var updated = await _service.UpdateAsync(created.Id, changes, _caller);
 
         Assert.IsNotNull(updated);
         Assert.AreEqual(created.Id, updated.Id);
@@ -103,31 +110,26 @@ public sealed class GrzybobranieServiceTests
     [TestMethod]
     public async Task UpdateAsync_UnknownId_ReturnsNull()
     {
-        Assert.IsNull(await _service.UpdateAsync(404, Valid()));
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() => _service.UpdateAsync(404, Valid(), _caller));
     }
 
     [TestMethod]
     public async Task UpdateAsync_EndBeforeStart_ThrowsBeforeTouchingRepository()
     {
-        var input = Valid();
-        input.DataDo = input.DataOd.AddDays(-1);
+        var createGrzybobranie = await _service.CreateAsync(Valid(), _caller);
 
-        await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.UpdateAsync(1, input));
+        createGrzybobranie.DataDo = createGrzybobranie.DataOd.AddDays(-1);
+
+        await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.UpdateAsync(createGrzybobranie.Id, createGrzybobranie, _caller));
         Assert.IsNull(_repository.LastUpdated);
-    }
-
-    [TestMethod]
-    public async Task GetByIdAsync_UnknownId_ReturnsNull()
-    {
-        Assert.IsNull(await _service.GetByIdAsync(404));
     }
 
     [TestMethod]
     public async Task GetAllAsync_ReturnsCreatedItems()
     {
-        await _service.CreateAsync(Valid());
-        await _service.CreateAsync(Valid());
+        await _service.CreateAsync(Valid(), _caller);
+        await _service.CreateAsync(Valid(), _caller);
 
-        Assert.HasCount(2, await _service.GetAllAsync());
+        Assert.HasCount(2, await _service.GetAllAsync(_caller));
     }
 }
