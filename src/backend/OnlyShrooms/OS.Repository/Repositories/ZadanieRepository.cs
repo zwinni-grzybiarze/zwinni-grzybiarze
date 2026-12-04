@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using OS.Entities;
 using OS.Interfaces.Repositories;
 using OS.Model;
 using OS.Repository.Mapping;
+using RolaUzytkownika = OS.Model.RolaUzytkownika;
 
 namespace OS.Repository.Repositories;
 
@@ -15,11 +17,45 @@ internal sealed class ZadanieRepository(OsDbContext context) : IZadanieRepositor
 
         return entities.Select(ZadanieMapper.ToModel).ToList();
     }
+    public async Task<IReadOnlyList<Zadanie>> GetAllAsync(
+        UserContext user,
+        bool assignedToMe = false,
+        bool createdByMe = false,
+        CancellationToken cancellationToken = default)
+    {
+        var query =  context.Zadania.AsNoTracking();
+
+        if (user.Rola != RolaUzytkownika.Admin)
+        {
+            query = FindOnlyUserTasks(user, query);
+        }
+
+        if (assignedToMe || createdByMe)
+        {
+            query = query.Where(task =>
+                (assignedToMe && task.AssignedToId == user.UserId)
+                || (createdByMe && task.CreatedById == user.UserId));
+        }
+
+        var entities = await query.ToListAsync(cancellationToken);
+        return entities.Select(ZadanieMapper.ToModel).ToList();
+    }
+
+    private IQueryable<ZadanieEntity> FindOnlyUserTasks(UserContext user, IQueryable<ZadanieEntity> query)
+    {
+        query = query.Where(task =>
+            task.GrzybobranieId != null
+                ? context.GrzybobranieMembers.Any(member =>
+                    member.GrzybobranieId == task.GrzybobranieId
+                    && member.GrzybiarzId == user.UserId)
+                : task.CreatedById == user.UserId || task.AssignedToId == user.UserId);
+        return query;
+    }
 
     public async Task<IReadOnlyList<Zadanie>> GetFilteredAsync(
         int userId,
-        bool assignedToMe,
-        bool createdByMe,
+        bool assignedToMe = false,
+        bool createdByMe = false,
         CancellationToken cancellationToken = default)
     {
         var entities = await context.Zadania

@@ -8,28 +8,6 @@ internal sealed class GrzybobranieService(
     IGrzybobranieRepository repository,
     IGrzybiarzRepository? grzybiarzRepository = null) : IGrzybobranieService
 {
-    public Task<IReadOnlyList<Grzybobranie>> GetAllAsync(CancellationToken cancellationToken = default)
-        => repository.GetAllAsync(cancellationToken);
-
-    public Task<Grzybobranie?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
-        => repository.GetByIdAsync(id, cancellationToken);
-
-    public Task<Grzybobranie> CreateAsync(Grzybobranie grzybobranie, CancellationToken cancellationToken = default)
-    {
-        var normalized = Normalize(grzybobranie);
-        normalized.Id = 0;
-
-        return repository.AddAsync(normalized, cancellationToken);
-    }
-
-    public Task<Grzybobranie?> UpdateAsync(int id, Grzybobranie grzybobranie, CancellationToken cancellationToken = default)
-    {
-        var normalized = Normalize(grzybobranie);
-        normalized.Id = id;
-
-        return repository.UpdateAsync(normalized, cancellationToken);
-    }
-
     public Task<IReadOnlyList<Grzybobranie>> GetAllAsync(UserContext user, CancellationToken cancellationToken = default)
         => repository.GetAllAsync(user, cancellationToken);
 
@@ -52,7 +30,7 @@ internal sealed class GrzybobranieService(
             throw new ForbiddenException("Nie masz uprawnień do edycji tego grzybobrania.");
         var normalized = Normalize(grzybobranie);
         normalized.Id = id;
-        normalized.CreatedById = (await repository.GetByIdAsync(id, cancellationToken))?.CreatedById;
+        normalized.CreatedById = (await repository.GetByIdAsync(id, user,  cancellationToken))?.CreatedById;
         return await repository.UpdateAsync(normalized, cancellationToken);
     }
 
@@ -108,7 +86,7 @@ internal sealed class GrzybobranieService(
     private async Task<bool> CanManageEventAsync(int grzybobranieId, UserContext user, CancellationToken cancellationToken)
     {
         if (user.Rola == RolaUzytkownika.Admin)
-            return await repository.GetByIdAsync(grzybobranieId, cancellationToken) is not null;
+            return await repository.GetByIdAsync(grzybobranieId, user, cancellationToken) is not null;
         return await repository.IsOrganizerAsync(grzybobranieId, user.UserId, cancellationToken);
     }
 

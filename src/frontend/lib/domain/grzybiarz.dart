@@ -20,6 +20,13 @@ class Grzybiarz {
   final bool isGoogleAccount;
   final Map<String, dynamic> fields;
 
+  bool get isAdmin => rola == 'Admin';
+
+  String get roleLabel => formatRole(rola);
+
+  static String formatRole(String rola) =>
+      rola == 'Admin' ? 'Administrator' : 'Użytkownik';
+
   String get displayName {
     final name = '$imie $nazwisko'.trim();
     if (name.isNotEmpty) return name;

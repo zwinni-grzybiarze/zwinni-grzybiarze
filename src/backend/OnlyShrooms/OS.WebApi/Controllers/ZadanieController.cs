@@ -12,9 +12,9 @@ namespace OS.WebApi.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/zadania")]
+[RequireCurrentUser]
 public class ZadanieController(
-    IZadanieService service,
-    CurrentUserResolver currentUserResolver) : ControllerBase
+    IZadanieService service) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ZadanieResponse>>> GetAll(
@@ -22,16 +22,8 @@ public class ZadanieController(
         bool createdByMe = true,
         CancellationToken cancellationToken = default)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
-        var items = await service.GetAllAsync(caller, cancellationToken);
-        if (caller.Rola == RolaUzytkownika.Admin)
-        {
-            return Ok(items.Select(ZadanieDtoMapper.ToResponse).ToArray());
-        }
-        if (assignedToMe || createdByMe)
-            items = items.Where(task => (assignedToMe && task.AssignedToId == caller.UserId)
-                || (createdByMe && task.CreatedById == caller.UserId)).ToList();
+        var caller = HttpContext.GetRequiredUserContext();
+        var items = await service.GetAllAsync(caller, assignedToMe, createdByMe, cancellationToken);
 
         return Ok(items.Select(ZadanieDtoMapper.ToResponse).ToArray());
     }
@@ -39,17 +31,16 @@ public class ZadanieController(
     [HttpGet("{id:int}", Name = "GetZadanie")]
     public async Task<ActionResult<ZadanieResponse>> GetById(int id, CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var item = await service.GetByIdAsync(id, caller, cancellationToken);
+
         return item is null ? NotFound() : Ok(ZadanieDtoMapper.ToResponse(item));
     }
 
     [HttpPost]
     public async Task<ActionResult<ZadanieResponse>> Create(CreateZadanieRequest request, CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var model = ZadanieDtoMapper.ToModel(request);
         var created = await service.CreateAsync(model, caller, cancellationToken);
         var response = ZadanieDtoMapper.ToResponse(created);
@@ -60,10 +51,10 @@ public class ZadanieController(
     [HttpPut("{id:int}")]
     public async Task<ActionResult<ZadanieResponse>> Update(int id, UpdateZadanieRequest request, CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var updated = await service.UpdateAsync(id, ZadanieDtoMapper.ToModel(request), caller, cancellationToken,
             request.GrzybobranieIdSpecified, request.AssignedToIdSpecified);
+
         return updated is null ? NotFound() : Ok(ZadanieDtoMapper.ToResponse(updated));
     }
 }

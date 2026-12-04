@@ -11,13 +11,13 @@ namespace OS.WebApi.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/grzybobrania")]
-public class GrzybobranieController(IGrzybobranieService service, CurrentUserResolver currentUserResolver) : ControllerBase
+[RequireCurrentUser]
+public class GrzybobranieController(IGrzybobranieService service) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<GrzybobranieResponse>>> GetAll(CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var items = await service.GetAllAsync(caller, cancellationToken);
         return Ok(items.Select(GrzybobranieDtoMapper.ToResponse).ToArray());
     }
@@ -25,8 +25,7 @@ public class GrzybobranieController(IGrzybobranieService service, CurrentUserRes
     [HttpGet("{id:int}", Name = "GetGrzybobranie")]
     public async Task<ActionResult<GrzybobranieResponse>> GetById(int id, CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var item = await service.GetByIdAsync(id, caller, cancellationToken);
         return item is null ? NotFound() : Ok(GrzybobranieDtoMapper.ToResponse(item));
     }
@@ -34,8 +33,7 @@ public class GrzybobranieController(IGrzybobranieService service, CurrentUserRes
     [HttpPost]
     public async Task<ActionResult<GrzybobranieResponse>> Create(CreateGrzybobranieRequest request, CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var created = await service.CreateAsync(GrzybobranieDtoMapper.ToModel(request), caller, cancellationToken);
         var response = GrzybobranieDtoMapper.ToResponse(created);
 
@@ -45,8 +43,7 @@ public class GrzybobranieController(IGrzybobranieService service, CurrentUserRes
     [HttpPut("{id:int}")]
     public async Task<ActionResult<GrzybobranieResponse>> Update(int id, UpdateGrzybobranieRequest request, CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var updated = await service.UpdateAsync(id, GrzybobranieDtoMapper.ToModel(request), caller, cancellationToken);
         return updated is null ? NotFound() : Ok(GrzybobranieDtoMapper.ToResponse(updated));
     }
@@ -54,8 +51,7 @@ public class GrzybobranieController(IGrzybobranieService service, CurrentUserRes
     [HttpGet("{id:int}/members")]
     public async Task<ActionResult<IReadOnlyList<GrzybobranieMemberResponse>>> GetMembers(int id, CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var members = await service.GetMembersAsync(id, caller, cancellationToken);
         return Ok(members.Select(m => new GrzybobranieMemberResponse
         {
@@ -70,8 +66,7 @@ public class GrzybobranieController(IGrzybobranieService service, CurrentUserRes
     [HttpPost("{id:int}/members")]
     public async Task<ActionResult<GrzybobranieMemberResponse>> AddMember(int id, AddGrzybobranieMemberRequest request, CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var member = await service.AddMemberAsync(id, request.GrzybiarzId!.Value, (RolaWGrzybobraniu)request.Rola, caller, cancellationToken);
         var response = (await service.GetMembersAsync(id, caller, cancellationToken)).Single(m => m.GrzybiarzId == member.GrzybiarzId);
         return CreatedAtAction(nameof(GetMembers), new { id }, new GrzybobranieMemberResponse
@@ -87,17 +82,15 @@ public class GrzybobranieController(IGrzybobranieService service, CurrentUserRes
     [HttpPut("{id:int}/members/{grzybiarzId:int}/role")]
     public async Task<IActionResult> UpdateMemberRole(int id, int grzybiarzId, UpdateGrzybobranieMemberRoleRequest request, CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Unauthorized();
-        var updated = await service.UpdateMemberRoleAsync(id, grzybiarzId, (RolaWGrzybobraniu)request.Rola, caller, cancellationToken);
+        var caller = HttpContext.GetRequiredUserContext();
+        var updated = await service.UpdateMemberRoleAsync(id, grzybiarzId, (RolaWGrzybobraniu)request.Rola!, caller, cancellationToken);
         return updated ? NoContent() : NotFound();
     }
 
     [HttpDelete("{id:int}/members/{grzybiarzId:int}")]
     public async Task<IActionResult> RemoveMember(int id, int grzybiarzId, CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var removed = await service.RemoveMemberAsync(id, grzybiarzId, caller, cancellationToken);
         return removed ? NoContent() : NotFound();
     }

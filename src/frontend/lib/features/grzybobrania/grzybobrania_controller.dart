@@ -94,10 +94,22 @@ class GrzybobraniaController extends ChangeNotifier {
   }
 
   Future<Grzybobranie> save(Grzybobranie item, {required bool isNew}) async {
+    final previousMembers = !isNew && selected?.id == item.id
+        ? selected!.czlonkowie
+        : const <Grzybiarz>[];
     final saved = isNew ? await _repo.create(item) : await _repo.update(item);
-    selected = saved;
+    List<Grzybiarz> members;
+    try {
+      members = await _repo.listCzlonkowie(saved.id);
+    } catch (_) {
+      members = previousMembers;
+    }
+    final hydrated = saved.copyWith(
+      czlonkowie: members.isNotEmpty ? members : previousMembers,
+    );
+    selected = hydrated;
     await loadList();
-    return saved;
+    return hydrated;
   }
 
   Future<void> remove(String id) async {

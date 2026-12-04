@@ -43,6 +43,7 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -51,11 +52,13 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
                 decoration: const InputDecoration(labelText: 'Imię'),
                 validator: _required,
               ),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _nazwisko,
                 decoration: const InputDecoration(labelText: 'Nazwisko'),
                 validator: _required,
               ),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _email,
                 enabled: !widget.user.isGoogleAccount,

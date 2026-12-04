@@ -19,10 +19,4 @@ public sealed class CurrentUserResolver(IGrzybiarzService grzybiarzService)
 
         return null;
     }
-
-    public async Task<UserContext?> ResolveContextAsync(ClaimsPrincipal? principal, CancellationToken cancellationToken = default)
-    {
-        var user = await ResolveAsync(principal, cancellationToken);
-        return user is null ? null : new UserContext(user.Id, user.Rola);
-    }
 }

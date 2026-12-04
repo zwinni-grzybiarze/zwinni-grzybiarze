@@ -11,7 +11,8 @@ namespace OS.WebApi.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/chat")]
-public class ChatController(IChatService service, CurrentUserResolver currentUserResolver) : ControllerBase
+[RequireCurrentUser]
+public class ChatController(IChatService service) : ControllerBase
 {
     [HttpGet("rooms/{roomId}/messages")]
     public async Task<ActionResult<IEnumerable<ChatMessageResponse>>> GetHistory(
@@ -21,8 +22,7 @@ public class ChatController(IChatService service, CurrentUserResolver currentUse
         [FromQuery] int? limit,
         CancellationToken cancellationToken)
     {
-        var caller = await currentUserResolver.ResolveContextAsync(User, cancellationToken);
-        if (caller is null) return Forbid();
+        var caller = HttpContext.GetRequiredUserContext();
         var items = await service.GetHistoryAsync(
             roomId,
             caller,

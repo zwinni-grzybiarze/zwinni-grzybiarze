@@ -9,6 +9,7 @@ public sealed class ZadanieServiceTests
     private FakeGrzybobranieRepository _grzybobranieRepository = null!;
     private FakeGrzybiarzRepository _grzybiarzRepository = null!;
     private ZadanieService _service = null!;
+    private UserContext _user = null!;
     private int _creatorId;
 
     [TestInitialize]
@@ -23,6 +24,7 @@ public sealed class ZadanieServiceTests
             Imie = "Ada",
             Nazwisko = "Las",
         })).Id;
+        _user = new UserContext(_creatorId, RolaUzytkownika.Uzytkownik);
         _service = new ZadanieService(
             _repository,
             _grzybobranieRepository,
@@ -315,6 +317,6 @@ public sealed class ZadanieServiceTests
         await _service.CreateAsync(Valid());
         await _service.CreateAsync(Valid());
 
-        Assert.HasCount(2, await _service.GetAllAsync());
+        Assert.HasCount(2, await _service.GetAllAsync(_user));
     }
 }

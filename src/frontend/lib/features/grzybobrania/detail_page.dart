@@ -58,13 +58,15 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
     final ctrl = ref.watch(grzybobraniaControllerProvider);
     final g = ctrl.selected;
     final me = ref.watch(authControllerProvider).user;
+    final isAdmin = me?.isAdmin == true;
     final canManageEvent =
+        isAdmin ||
         g?.czlonkowie.any(
           (member) => member.id == me?.id && member.rola == 'Organizator',
         ) ==
-        true;
+            true;
     final canManageTasks =
-        g?.czlonkowie.any((member) => member.id == me?.id) == true;
+        isAdmin || g?.czlonkowie.any((member) => member.id == me?.id) == true;
     final compact = context.isCompact;
 
     return Scaffold(
@@ -468,6 +470,7 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
     final event = ref.watch(grzybobraniaControllerProvider).selected;
     final me = ref.watch(authControllerProvider).user;
     final canManageTasks =
+        me?.isAdmin == true ||
         event?.czlonkowie.any((member) => member.id == me?.id) == true;
 
     return AdaptivePage(
@@ -604,9 +607,11 @@ class _MembersTab extends ConsumerWidget {
     final ctrl = ref.watch(grzybobraniaControllerProvider);
     final members = ctrl.selected?.czlonkowie ?? const [];
     final me = ref.watch(authControllerProvider).user;
-    final canManage = members.any(
-      (member) => member.id == me?.id && member.rola == 'Organizator',
-    );
+    final canManage =
+        me?.isAdmin == true ||
+        members.any(
+          (member) => member.id == me?.id && member.rola == 'Organizator',
+        );
     final compact = context.isCompact;
 
     return AdaptivePage(

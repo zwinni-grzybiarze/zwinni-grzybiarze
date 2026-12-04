@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -12,7 +14,6 @@ using Microsoft.Extensions.Options;
 using OS.Interfaces.Repositories;
 using OS.Interfaces.Services;
 using OS.Model;
-using System.Net.Http.Headers;
 
 namespace OS.WebApi.IntegrationTests;
 
@@ -87,7 +88,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 
         if (disposing)
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
             foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })
             {
                 var path = _databasePath + suffix;
@@ -142,7 +143,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 
             if (disposing)
             {
-                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })
                 {
                     var path = _databasePath + suffix;

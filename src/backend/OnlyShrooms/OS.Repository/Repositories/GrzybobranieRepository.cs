@@ -3,20 +3,14 @@ using OS.Entities;
 using OS.Interfaces.Repositories;
 using OS.Model;
 using OS.Repository.Mapping;
+using EntityEventRole = OS.Entities.RolaWGrzybobraniu;
 using ModelEventRole = OS.Model.RolaWGrzybobraniu;
+using RolaUzytkownika = OS.Model.RolaUzytkownika;
 
 namespace OS.Repository.Repositories;
 
 internal sealed class GrzybobranieRepository(OsDbContext context) : IGrzybobranieRepository
 {
-    public async Task<IReadOnlyList<Grzybobranie>> GetAllAsync(CancellationToken cancellationToken = default)
-    {
-        var entities = await context.Grzybobrania
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        return entities.Select(GrzybobranieMapper.ToModel).ToList();
-    }
 
     public async Task<Grzybobranie?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
@@ -53,7 +47,7 @@ internal sealed class GrzybobranieRepository(OsDbContext context) : IGrzybobrani
     public async Task<IReadOnlyList<Grzybobranie>> GetAllAsync(UserContext user, CancellationToken cancellationToken = default)
     {
         var query = context.Grzybobrania.AsNoTracking();
-        if (user.Rola != OS.Model.RolaUzytkownika.Admin)
+        if (user.Rola != RolaUzytkownika.Admin)
             query = query.Where(g => context.GrzybobranieMembers.Any(m => m.GrzybobranieId == g.Id && m.GrzybiarzId == user.UserId));
         var items = await query.ToListAsync(cancellationToken);
         return items.Select(GrzybobranieMapper.ToModel).ToList();
@@ -62,7 +56,7 @@ internal sealed class GrzybobranieRepository(OsDbContext context) : IGrzybobrani
     public async Task<Grzybobranie?> GetByIdAsync(int id, UserContext user, CancellationToken cancellationToken = default)
     {
         var query = context.Grzybobrania.AsNoTracking().Where(g => g.Id == id);
-        if (user.Rola != OS.Model.RolaUzytkownika.Admin)
+        if (user.Rola != RolaUzytkownika.Admin)
             query = query.Where(g => context.GrzybobranieMembers.Any(m => m.GrzybobranieId == g.Id && m.GrzybiarzId == user.UserId));
         var entity = await query.SingleOrDefaultAsync(cancellationToken);
         return entity is null ? null : GrzybobranieMapper.ToModel(entity);
@@ -74,7 +68,7 @@ internal sealed class GrzybobranieRepository(OsDbContext context) : IGrzybobrani
         {
             GrzybobranieId = grzybobranieId,
             GrzybiarzId = grzybiarzId,
-            Rola = (OS.Entities.RolaWGrzybobraniu)role,
+            Rola = (EntityEventRole)role,
             JoinedAtUtc = DateTime.UtcNow,
         };
         context.GrzybobranieMembers.Add(entity);
@@ -105,12 +99,12 @@ internal sealed class GrzybobranieRepository(OsDbContext context) : IGrzybobrani
         => context.GrzybobranieMembers.AnyAsync(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId, cancellationToken);
 
     public Task<bool> IsOrganizerAsync(int grzybobranieId, int grzybiarzId, CancellationToken cancellationToken = default)
-        => context.GrzybobranieMembers.AnyAsync(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId && m.Rola == OS.Entities.RolaWGrzybobraniu.Organizator, cancellationToken);
+        => context.GrzybobranieMembers.AnyAsync(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId && m.Rola == EntityEventRole.Organizator, cancellationToken);
 
     public Task<int> CountOrganizersAsync(int grzybobranieId, CancellationToken cancellationToken = default)
         => context.GrzybobranieMembers.CountAsync(
             m => m.GrzybobranieId == grzybobranieId
-                && m.Rola == OS.Entities.RolaWGrzybobraniu.Organizator,
+                && m.Rola == EntityEventRole.Organizator,
             cancellationToken);
 
     public async Task<bool> UpdateMemberRoleAsync(int grzybobranieId, int grzybiarzId, ModelEventRole role, CancellationToken cancellationToken = default)
@@ -118,7 +112,7 @@ internal sealed class GrzybobranieRepository(OsDbContext context) : IGrzybobrani
         var member = await context.GrzybobranieMembers.SingleOrDefaultAsync(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId, cancellationToken);
         if (member is null)
             return false;
-        member.Rola = (OS.Entities.RolaWGrzybobraniu)role;
+        member.Rola = (EntityEventRole)role;
         await context.SaveChangesAsync(cancellationToken);
         return true;
     }

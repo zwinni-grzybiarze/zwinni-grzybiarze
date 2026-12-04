@@ -1,8 +1,9 @@
-using System.Security.Claims;
 using System.Net;
+using System.Security.Claims;
 using OS.Interfaces.Repositories;
 using OS.Interfaces.Services;
 using OS.Model;
+using OS.Services.Security;
 
 namespace OS.Services;
 
@@ -181,9 +182,9 @@ internal sealed class GrzybiarzService(
         var priorPending = user.PendingEmail;
         var priorToken = user.EmailConfirmationTokenHash;
         var priorExpiry = user.EmailConfirmationTokenExpiresUtc;
-        var rawToken = Security.TokenHasher.CreateRawToken();
+        var rawToken = TokenHasher.CreateRawToken();
         user.PendingEmail = pendingEmail;
-        user.EmailConfirmationTokenHash = Security.TokenHasher.Hash(rawToken);
+        user.EmailConfirmationTokenHash = TokenHasher.Hash(rawToken);
         user.EmailConfirmationTokenExpiresUtc = DateTime.UtcNow.AddHours(24);
         await repository.UpdateAsync(user, cancellationToken);
         var url = links.ConfirmEmailApiUrl(rawToken);
