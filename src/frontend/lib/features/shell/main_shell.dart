@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/features/chat/chat_controller.dart';
+import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key, required this.navigationShell});
@@ -14,13 +15,14 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
+  static const _zadaniaBranchIndex = 1;
   static const _chatBranchIndex = 2;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _syncChatViewing(widget.navigationShell.currentIndex);
+      _syncTabViewing(widget.navigationShell.currentIndex);
     });
   }
 
@@ -30,11 +32,14 @@ class _MainShellState extends ConsumerState<MainShell> {
     final prev = oldWidget.navigationShell.currentIndex;
     final next = widget.navigationShell.currentIndex;
     if (prev != next) {
-      _syncChatViewing(next);
+      _syncTabViewing(next);
     }
   }
 
-  void _syncChatViewing(int index) {
+  void _syncTabViewing(int index) {
+    ref
+        .read(zadaniaControllerProvider.notifier)
+        .setViewingZadania(index == _zadaniaBranchIndex);
     ref
         .read(chatControllerProvider.notifier)
         .setViewingChat(index == _chatBranchIndex);

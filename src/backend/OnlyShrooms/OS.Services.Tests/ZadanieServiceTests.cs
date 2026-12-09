@@ -8,6 +8,7 @@ public sealed class ZadanieServiceTests
     private FakeZadanieRepository _repository = null!;
     private FakeGrzybobranieRepository _grzybobranieRepository = null!;
     private FakeGrzybiarzRepository _grzybiarzRepository = null!;
+    private FakeZadanieAssignmentNotifier _assignmentNotifier = null!;
     private ZadanieService _service = null!;
     private int _creatorId;
 
@@ -17,6 +18,7 @@ public sealed class ZadanieServiceTests
         _repository = new FakeZadanieRepository();
         _grzybobranieRepository = new FakeGrzybobranieRepository();
         _grzybiarzRepository = new FakeGrzybiarzRepository();
+        _assignmentNotifier = new FakeZadanieAssignmentNotifier();
         _creatorId = (await _grzybiarzRepository.AddAsync(new Grzybiarz
         {
             Email = "creator@example.test",
@@ -26,7 +28,8 @@ public sealed class ZadanieServiceTests
         _service = new ZadanieService(
             _repository,
             _grzybobranieRepository,
-            _grzybiarzRepository);
+            _grzybiarzRepository,
+            _assignmentNotifier);
     }
 
     private Zadanie Valid() => new()
@@ -124,6 +127,17 @@ public sealed class ZadanieServiceTests
         var created = await _service.CreateAsync(input);
 
         Assert.AreEqual(grzybiarz.Id, created.AssignedToId);
+        CollectionAssert.AreEqual(
+            new[] { (created.Id, grzybiarz.Id) },
+            _assignmentNotifier.Notifications);
+    }
+
+    [TestMethod]
+    public async Task CreateAsync_WithoutAssignee_DoesNotNotify()
+    {
+        await _service.CreateAsync(Valid());
+
+        Assert.AreEqual(0, _assignmentNotifier.Notifications.Count);
     }
 
     [TestMethod]
@@ -221,6 +235,7 @@ public sealed class ZadanieServiceTests
         var created = Valid();
         created.AssignedToId = grzybiarz.Id;
         var task = await _service.CreateAsync(created);
+        _assignmentNotifier.Notifications.Clear();
         var changes = Valid();
         changes.AssignedToId = null;
 
@@ -234,6 +249,71 @@ public sealed class ZadanieServiceTests
 
         Assert.IsNotNull(updated);
         Assert.IsNull(updated.AssignedToId);
+        Assert.AreEqual(0, _assignmentNotifier.Notifications.Count);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_NewAssignee_NotifiesOnlyNewAssignee()
+    {
+        var first = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "first@example.com",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        });
+        var second = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "second@example.com",
+            Imie = "Jan",
+            Nazwisko = "Bor",
+        });
+        var created = Valid();
+        created.AssignedToId = first.Id;
+        var task = await _service.CreateAsync(created);
+        _assignmentNotifier.Notifications.Clear();
+
+        var changes = Valid();
+        changes.AssignedToId = second.Id;
+        var updated = await _service.UpdateAsync(
+            task.Id,
+            changes,
+            default,
+            true,
+            true,
+            _creatorId);
+
+        Assert.IsNotNull(updated);
+        Assert.AreEqual(second.Id, updated.AssignedToId);
+        CollectionAssert.AreEqual(
+            new[] { (task.Id, second.Id) },
+            _assignmentNotifier.Notifications);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_SameAssignee_DoesNotNotifyAgain()
+    {
+        var grzybiarz = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "same@example.com",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        });
+        var created = Valid();
+        created.AssignedToId = grzybiarz.Id;
+        var task = await _service.CreateAsync(created);
+        _assignmentNotifier.Notifications.Clear();
+
+        var changes = Valid();
+        changes.AssignedToId = grzybiarz.Id;
+        await _service.UpdateAsync(
+            task.Id,
+            changes,
+            default,
+            true,
+            true,
+            _creatorId);
+
+        Assert.AreEqual(0, _assignmentNotifier.Notifications.Count);
     }
 
     [TestMethod]

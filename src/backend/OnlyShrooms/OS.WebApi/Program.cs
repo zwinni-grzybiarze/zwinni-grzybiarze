@@ -43,6 +43,7 @@ builder.Services.AddCors(options =>
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddOsServices();
+builder.Services.AddSingleton<IZadanieAssignmentNotifier, SignalRZadanieAssignmentNotifier>();
 builder.Services.AddOsRepository(
     builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Connection string 'Default' is not configured."));
@@ -212,6 +213,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat");
+app.MapHub<NotificationsHub>("/hubs/notifications");
 app.MapFallbackToFile("index.html", staticOpts);
 
 app.Run();
