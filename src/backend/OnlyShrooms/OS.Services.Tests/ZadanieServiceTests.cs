@@ -127,6 +127,59 @@ public sealed class ZadanieServiceTests
     }
 
     [TestMethod]
+    public async Task CreateAsync_AssignedToNonMemberOfGrzybobranie_Throws()
+    {
+        var grzybobranie = await _grzybobranieRepository.AddAsync(new Grzybobranie
+        {
+            Nazwa = "Wyprawa",
+            Lokalizacja = "Las",
+            DataOd = new DateTime(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc),
+            DataDo = new DateTime(2026, 9, 1, 16, 0, 0, DateTimeKind.Utc),
+            Status = GrzybobranieStatus.PLANOWANE,
+        });
+        var outsider = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "outsider@example.com",
+            Imie = "Ola",
+            Nazwisko = "Las",
+        });
+        var input = Valid();
+        input.GrzybobranieId = grzybobranie.Id;
+        input.AssignedToId = outsider.Id;
+
+        await Assert.ThrowsExactlyAsync<ValidationFailedException>(() => _service.CreateAsync(input));
+        Assert.IsNull(_repository.LastAdded);
+    }
+
+    [TestMethod]
+    public async Task CreateAsync_AssignedToMemberOfGrzybobranie_SavesAssignment()
+    {
+        var grzybobranie = await _grzybobranieRepository.AddAsync(new Grzybobranie
+        {
+            Nazwa = "Wyprawa",
+            Lokalizacja = "Las",
+            DataOd = new DateTime(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc),
+            DataDo = new DateTime(2026, 9, 1, 16, 0, 0, DateTimeKind.Utc),
+            Status = GrzybobranieStatus.PLANOWANE,
+        });
+        var member = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "member@example.com",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        });
+        await _grzybobranieRepository.AddCzlonekAsync(grzybobranie.Id, member.Id);
+        var input = Valid();
+        input.GrzybobranieId = grzybobranie.Id;
+        input.AssignedToId = member.Id;
+
+        var created = await _service.CreateAsync(input);
+
+        Assert.AreEqual(member.Id, created.AssignedToId);
+        Assert.AreEqual(grzybobranie.Id, created.GrzybobranieId);
+    }
+
+    [TestMethod]
     public async Task UpdateAsync_UsesRouteIdAndSavesChanges()
     {
         var created = await _service.CreateAsync(Valid());

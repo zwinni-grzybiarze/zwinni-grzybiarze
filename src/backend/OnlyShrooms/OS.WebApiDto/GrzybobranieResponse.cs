@@ -18,4 +18,6 @@ public class GrzybobranieResponse
     public DateTime DataDo { get; set; }
 
     public GrzybobranieStatusDto Status { get; set; }
+
+    public List<GrzybiarzResponse> Czlonkowie { get; set; } = [];
 }

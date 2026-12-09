@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using OS.Interfaces.Repositories;
+using OS.Model;
 using OS.WebApiDto;
 
 namespace OS.WebApi.IntegrationTests;
@@ -209,5 +212,52 @@ public sealed class GrzybobranieApiTests
         var created = await CreateAsync(ValidRequest(status: status));
 
         Assert.AreEqual(status.ToString(), created.GetProperty("status").GetString());
+    }
+
+    [TestMethod]
+    public async Task Czlonkowie_AddListAndRemove_RoundTrip()
+    {
+        var created = await CreateAsync();
+        var id = created.GetProperty("grzybobranieId").GetInt32();
+        var grzybiarzId = await CreateGrzybiarzAsync("czlonek-api@example.test");
+
+        var add = await _client.PostAsJsonAsync(
+            $"/api/grzybobrania/{id}/czlonkowie",
+            new { grzybiarzId });
+        Assert.AreEqual(HttpStatusCode.OK, add.StatusCode);
+
+        var list = await _client.GetAsync($"/api/grzybobrania/{id}/czlonkowie");
+        Assert.AreEqual(HttpStatusCode.OK, list.StatusCode);
+        var members = await list.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.AreEqual(JsonValueKind.Array, members.ValueKind);
+        Assert.AreEqual(1, members.GetArrayLength());
+        Assert.AreEqual(grzybiarzId, members[0].GetProperty("grzybiarzId").GetInt32());
+
+        var detail = await _client.GetAsync($"/api/grzybobrania/{id}");
+        Assert.AreEqual(HttpStatusCode.OK, detail.StatusCode);
+        var body = await detail.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.AreEqual(1, body.GetProperty("czlonkowie").GetArrayLength());
+
+        var remove = await _client.DeleteAsync($"/api/grzybobrania/{id}/czlonkowie/{grzybiarzId}");
+        Assert.AreEqual(HttpStatusCode.NoContent, remove.StatusCode);
+
+        var after = await _client.GetAsync($"/api/grzybobrania/{id}/czlonkowie");
+        var empty = await after.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.AreEqual(0, empty.GetArrayLength());
+    }
+
+    private static async Task<int> CreateGrzybiarzAsync(string email)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IGrzybiarzRepository>();
+        var created = await repository.AddAsync(new Grzybiarz
+        {
+            Email = email,
+            Imie = "Ada",
+            Nazwisko = "Las",
+            EmailConfirmed = true,
+            PasswordHash = "hash",
+        });
+        return created.Id;
     }
 }

@@ -1,4 +1,4 @@
-/// Thin user object until BE contract is agreed (#40).
+/// User profile used for membership and task assignment.
 class Grzybiarz {
   const Grzybiarz({
     required this.id,

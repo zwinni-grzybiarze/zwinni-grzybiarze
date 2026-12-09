@@ -113,6 +113,21 @@ namespace OS.Repository.Migrations
                     b.ToTable("Grzybiarze", (string)null);
                 });
 
+            modelBuilder.Entity("OS.Entities.GrzybobranieCzlonekEntity", b =>
+                {
+                    b.Property<int>("GrzybobranieId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("GrzybiarzId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("GrzybobranieId", "GrzybiarzId");
+
+                    b.HasIndex("GrzybiarzId");
+
+                    b.ToTable("GrzybobranieCzlonkowie", (string)null);
+                });
+
             modelBuilder.Entity("OS.Entities.GrzybobranieEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -185,6 +200,21 @@ namespace OS.Repository.Migrations
                     b.HasIndex("GrzybobranieId");
 
                     b.ToTable("Zadania", (string)null);
+                });
+
+            modelBuilder.Entity("OS.Entities.GrzybobranieCzlonekEntity", b =>
+                {
+                    b.HasOne("OS.Entities.GrzybobranieEntity", null)
+                        .WithMany()
+                        .HasForeignKey("GrzybobranieId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OS.Entities.GrzybiarzEntity", null)
+                        .WithMany()
+                        .HasForeignKey("GrzybiarzId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OS.Entities.ZadanieEntity", b =>

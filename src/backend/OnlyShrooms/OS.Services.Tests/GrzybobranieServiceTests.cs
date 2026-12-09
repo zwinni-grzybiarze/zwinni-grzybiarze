@@ -6,13 +6,15 @@ namespace OS.Services.Tests;
 public sealed class GrzybobranieServiceTests
 {
     private FakeGrzybobranieRepository _repository = null!;
+    private FakeGrzybiarzRepository _grzybiarzRepository = null!;
     private GrzybobranieService _service = null!;
 
     [TestInitialize]
     public void Initialize()
     {
         _repository = new FakeGrzybobranieRepository();
-        _service = new GrzybobranieService(_repository);
+        _grzybiarzRepository = new FakeGrzybiarzRepository();
+        _service = new GrzybobranieService(_repository, _grzybiarzRepository);
     }
 
     private static Grzybobranie Valid() => new()
@@ -129,5 +131,52 @@ public sealed class GrzybobranieServiceTests
         await _service.CreateAsync(Valid());
 
         Assert.HasCount(2, await _service.GetAllAsync());
+    }
+
+    [TestMethod]
+    public async Task AddCzlonekAsync_AddsExistingGrzybiarz()
+    {
+        var created = await _service.CreateAsync(Valid());
+        var user = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "czlonek@example.test",
+            Imie = "Jan",
+            Nazwisko = "Grzyb",
+            EmailConfirmed = true,
+        });
+
+        var member = await _service.AddCzlonekAsync(created.Id, user.Id);
+
+        Assert.IsNotNull(member);
+        Assert.AreEqual(user.Id, member.Id);
+        var members = await _service.GetCzlonkowieAsync(created.Id);
+        Assert.IsNotNull(members);
+        Assert.HasCount(1, members);
+    }
+
+    [TestMethod]
+    public async Task AddCzlonekAsync_UnknownGrzybiarz_Throws()
+    {
+        var created = await _service.CreateAsync(Valid());
+
+        await Assert.ThrowsExactlyAsync<ValidationFailedException>(
+            () => _service.AddCzlonekAsync(created.Id, 404));
+    }
+
+    [TestMethod]
+    public async Task RemoveCzlonekAsync_RemovesMember()
+    {
+        var created = await _service.CreateAsync(Valid());
+        var user = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "do-usuniecia@example.test",
+            Imie = "Ewa",
+            Nazwisko = "Las",
+            EmailConfirmed = true,
+        });
+        await _service.AddCzlonekAsync(created.Id, user.Id);
+
+        Assert.IsTrue(await _service.RemoveCzlonekAsync(created.Id, user.Id));
+        Assert.HasCount(0, (await _service.GetCzlonkowieAsync(created.Id))!);
     }
 }

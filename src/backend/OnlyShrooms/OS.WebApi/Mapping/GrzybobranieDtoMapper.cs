@@ -7,6 +7,7 @@ namespace OS.WebApi.Mapping;
 [Mapper(EnumMappingStrategy = EnumMappingStrategy.ByName)]
 internal static partial class GrzybobranieDtoMapper
 {
+    [MapperIgnoreTarget(nameof(GrzybobranieResponse.Czlonkowie))]
     public static partial GrzybobranieResponse ToResponse(Grzybobranie model);
 
     [MapperIgnoreTarget(nameof(Grzybobranie.Id))]

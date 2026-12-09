@@ -4,7 +4,9 @@ using OS.Model;
 
 namespace OS.Services;
 
-internal sealed class GrzybobranieService(IGrzybobranieRepository repository) : IGrzybobranieService
+internal sealed class GrzybobranieService(
+    IGrzybobranieRepository repository,
+    IGrzybiarzRepository grzybiarzRepository) : IGrzybobranieService
 {
     public Task<IReadOnlyList<Grzybobranie>> GetAllAsync(CancellationToken cancellationToken = default)
         => repository.GetAllAsync(cancellationToken);
@@ -26,6 +28,57 @@ internal sealed class GrzybobranieService(IGrzybobranieRepository repository) : 
         normalized.Id = id;
 
         return repository.UpdateAsync(normalized, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Grzybiarz>?> GetCzlonkowieAsync(
+        int grzybobranieId,
+        CancellationToken cancellationToken = default)
+    {
+        if (await repository.GetByIdAsync(grzybobranieId, cancellationToken) is null)
+        {
+            return null;
+        }
+
+        return await repository.GetCzlonkowieAsync(grzybobranieId, cancellationToken);
+    }
+
+    public Task<bool> IsCzlonekAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        CancellationToken cancellationToken = default)
+        => repository.IsCzlonekAsync(grzybobranieId, grzybiarzId, cancellationToken);
+
+    public async Task<Grzybiarz?> AddCzlonekAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        CancellationToken cancellationToken = default)
+    {
+        if (await repository.GetByIdAsync(grzybobranieId, cancellationToken) is null)
+        {
+            return null;
+        }
+
+        var grzybiarz = await grzybiarzRepository.GetByIdAsync(grzybiarzId, cancellationToken);
+        if (grzybiarz is null)
+        {
+            throw new ValidationFailedException($"Grzybiarz {grzybiarzId} does not exist.");
+        }
+
+        await repository.AddCzlonekAsync(grzybobranieId, grzybiarzId, cancellationToken);
+        return grzybiarz;
+    }
+
+    public async Task<bool> RemoveCzlonekAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        CancellationToken cancellationToken = default)
+    {
+        if (await repository.GetByIdAsync(grzybobranieId, cancellationToken) is null)
+        {
+            return false;
+        }
+
+        return await repository.RemoveCzlonekAsync(grzybobranieId, grzybiarzId, cancellationToken);
     }
 
     private static Grzybobranie Normalize(Grzybobranie source)

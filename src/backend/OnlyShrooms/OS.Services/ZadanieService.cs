@@ -28,7 +28,10 @@ internal sealed class ZadanieService(
         normalized.Id = 0;
         await ValidateCreatedByAsync(normalized.CreatedById, cancellationToken);
         await ValidateGrzybobranieAsync(normalized.GrzybobranieId, cancellationToken);
-        await ValidateAssignedToAsync(normalized.AssignedToId, cancellationToken);
+        await ValidateAssignedToAsync(
+            normalized.AssignedToId,
+            normalized.GrzybobranieId,
+            cancellationToken);
 
         return await repository.AddAsync(normalized, cancellationToken);
     }
@@ -66,7 +69,20 @@ internal sealed class ZadanieService(
             await ValidateGrzybobranieAsync(normalized.GrzybobranieId, cancellationToken);
         }
 
-        await ValidateAssignedToAsync(normalized.AssignedToId, cancellationToken);
+        var effectiveGrzybobranieId = updateGrzybobranieId
+            ? normalized.GrzybobranieId
+            : existing.GrzybobranieId;
+        var effectiveAssignedToId = updateAssignedToId
+            ? normalized.AssignedToId
+            : existing.AssignedToId;
+
+        if (updateAssignedToId || updateGrzybobranieId)
+        {
+            await ValidateAssignedToAsync(
+                effectiveAssignedToId,
+                effectiveGrzybobranieId,
+                cancellationToken);
+        }
 
         return await repository.UpdateAsync(
             normalized,
@@ -89,7 +105,10 @@ internal sealed class ZadanieService(
         }
     }
 
-    private async Task ValidateAssignedToAsync(int? assignedToId, CancellationToken cancellationToken)
+    private async Task ValidateAssignedToAsync(
+        int? assignedToId,
+        int? grzybobranieId,
+        CancellationToken cancellationToken)
     {
         if (assignedToId is not int id)
         {
@@ -99,6 +118,17 @@ internal sealed class ZadanieService(
         if (await grzybiarzRepository.GetByIdAsync(id, cancellationToken) is null)
         {
             throw new ValidationFailedException($"Grzybiarz {id} does not exist.");
+        }
+
+        if (grzybobranieId is not int eventId)
+        {
+            return;
+        }
+
+        if (!await grzybobranieRepository.IsCzlonekAsync(eventId, id, cancellationToken))
+        {
+            throw new ValidationFailedException(
+                $"Grzybiarz {id} is not a member of grzybobranie {eventId}.");
         }
     }
 

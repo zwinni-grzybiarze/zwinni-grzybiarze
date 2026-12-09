@@ -223,6 +223,55 @@ public sealed class ZadanieApiTests
     }
 
     [TestMethod]
+    public async Task Post_WithAssignedToIdOutsideGrzybobranie_Returns400()
+    {
+        var grzybobranieId = await CreateGrzybobranieAsync("Wyprawa bez członka");
+        var outsiderId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            "outsider-assign@example.test");
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/zadania",
+            new
+            {
+                nazwa = "Zadanie poza ekipą",
+                status = "OTWARTE",
+                grzybobranieId,
+                assignedToId = outsiderId,
+            });
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Post_WithAssignedToIdAsGrzybobranieMember_ReturnsAssignment()
+    {
+        var grzybobranieId = await CreateGrzybobranieAsync("Wyprawa z członkiem");
+        var memberId = await CreateGrzybiarzAsync(
+            _authenticatedFactory.Services,
+            "member-assign@example.test");
+        var addMember = await _client.PostAsJsonAsync(
+            $"/api/grzybobrania/{grzybobranieId}/czlonkowie",
+            new { grzybiarzId = memberId });
+        Assert.AreEqual(HttpStatusCode.OK, addMember.StatusCode);
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/zadania",
+            new
+            {
+                nazwa = "Zadanie dla członka",
+                status = "OTWARTE",
+                grzybobranieId,
+                assignedToId = memberId,
+            });
+
+        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.AreEqual(memberId, created.GetProperty("assignedToId").GetInt32());
+        Assert.AreEqual(grzybobranieId, created.GetProperty("grzybobranieId").GetInt32());
+    }
+
+    [TestMethod]
     public async Task Post_WithAuthenticatedUser_SetsCreatedById()
     {
         const string email = "creator@example.test";

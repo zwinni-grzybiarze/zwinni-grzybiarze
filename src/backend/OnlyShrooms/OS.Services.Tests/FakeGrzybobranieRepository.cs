@@ -6,6 +6,7 @@ namespace OS.Services.Tests;
 internal sealed class FakeGrzybobranieRepository : IGrzybobranieRepository
 {
     private readonly List<Grzybobranie> _items = [];
+    private readonly Dictionary<int, HashSet<int>> _members = [];
     private int _nextId = 1;
 
     public Grzybobranie? LastAdded { get; private set; }
@@ -23,6 +24,7 @@ internal sealed class FakeGrzybobranieRepository : IGrzybobranieRepository
         grzybobranie.Id = _nextId++;
         LastAdded = grzybobranie;
         _items.Add(grzybobranie);
+        _members[grzybobranie.Id] = [];
         return Task.FromResult(grzybobranie);
     }
 
@@ -37,5 +39,55 @@ internal sealed class FakeGrzybobranieRepository : IGrzybobranieRepository
 
         _items[index] = grzybobranie;
         return Task.FromResult<Grzybobranie?>(grzybobranie);
+    }
+
+    public Task<IReadOnlyList<Grzybiarz>> GetCzlonkowieAsync(
+        int grzybobranieId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_members.TryGetValue(grzybobranieId, out var memberIds))
+        {
+            return Task.FromResult<IReadOnlyList<Grzybiarz>>([]);
+        }
+
+        // Fake stores only IDs; callers that need full objects use the service layer.
+        var result = memberIds
+            .Select(id => new Grzybiarz { Id = id, Email = $"user{id}@test", Imie = "U", Nazwisko = $"{id}" })
+            .ToList();
+        return Task.FromResult<IReadOnlyList<Grzybiarz>>(result);
+    }
+
+    public Task<bool> IsCzlonekAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(
+            _members.TryGetValue(grzybobranieId, out var memberIds) && memberIds.Contains(grzybiarzId));
+
+    public Task<bool> AddCzlonekAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_members.TryGetValue(grzybobranieId, out var memberIds))
+        {
+            memberIds = [];
+            _members[grzybobranieId] = memberIds;
+        }
+
+        return Task.FromResult(memberIds.Add(grzybiarzId));
+    }
+
+    public Task<bool> RemoveCzlonekAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_members.TryGetValue(grzybobranieId, out var memberIds))
+        {
+            return Task.FromResult(false);
+        }
+
+        return Task.FromResult(memberIds.Remove(grzybiarzId));
     }
 }

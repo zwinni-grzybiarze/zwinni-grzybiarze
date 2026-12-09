@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OS.Entities;
 using OS.Interfaces.Repositories;
 using OS.Model;
 using OS.Repository.Mapping;
@@ -46,5 +47,74 @@ internal sealed class GrzybobranieRepository(OsDbContext context) : IGrzybobrani
         await context.SaveChangesAsync(cancellationToken);
 
         return GrzybobranieMapper.ToModel(entity);
+    }
+
+    public async Task<IReadOnlyList<Grzybiarz>> GetCzlonkowieAsync(
+        int grzybobranieId,
+        CancellationToken cancellationToken = default)
+    {
+        var entities = await context.GrzybobranieCzlonkowie
+            .AsNoTracking()
+            .Where(c => c.GrzybobranieId == grzybobranieId)
+            .Join(
+                context.Grzybiarze.AsNoTracking(),
+                c => c.GrzybiarzId,
+                g => g.Id,
+                (_, grzybiarz) => grzybiarz)
+            .OrderBy(g => g.Nazwisko)
+            .ThenBy(g => g.Imie)
+            .ToListAsync(cancellationToken);
+
+        return entities.Select(GrzybiarzMapper.ToModel).ToList();
+    }
+
+    public Task<bool> IsCzlonekAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        CancellationToken cancellationToken = default)
+        => context.GrzybobranieCzlonkowie
+            .AsNoTracking()
+            .AnyAsync(
+                c => c.GrzybobranieId == grzybobranieId && c.GrzybiarzId == grzybiarzId,
+                cancellationToken);
+
+    public async Task<bool> AddCzlonekAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        CancellationToken cancellationToken = default)
+    {
+        var exists = await context.GrzybobranieCzlonkowie.AnyAsync(
+            c => c.GrzybobranieId == grzybobranieId && c.GrzybiarzId == grzybiarzId,
+            cancellationToken);
+        if (exists)
+        {
+            return false;
+        }
+
+        context.GrzybobranieCzlonkowie.Add(new GrzybobranieCzlonekEntity
+        {
+            GrzybobranieId = grzybobranieId,
+            GrzybiarzId = grzybiarzId,
+        });
+        await context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> RemoveCzlonekAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await context.GrzybobranieCzlonkowie.SingleOrDefaultAsync(
+            c => c.GrzybobranieId == grzybobranieId && c.GrzybiarzId == grzybiarzId,
+            cancellationToken);
+        if (entity is null)
+        {
+            return false;
+        }
+
+        context.GrzybobranieCzlonkowie.Remove(entity);
+        await context.SaveChangesAsync(cancellationToken);
+        return true;
     }
 }

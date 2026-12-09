@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
+import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
 class GrzybobranieDetailPage extends ConsumerStatefulWidget {
@@ -187,52 +190,73 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
   }
 
   Future<void> _addMember(String grzybobranieId) async {
-    final imie = TextEditingController();
-    final nazwisko = TextEditingController();
-    final email = TextEditingController();
+    final existingIds = {
+      for (final member
+          in ref.read(grzybobraniaControllerProvider).selected?.czlonkowie ??
+              const <Grzybiarz>[])
+        member.id,
+    };
+    List<Grzybiarz> candidates;
+    try {
+      final users = await ref.read(grzybiarzRepositoryProvider).list();
+      candidates = users.where((user) => !existingIds.contains(user.id)).toList()
+        ..sort((a, b) => a.displayName.compareTo(b.displayName));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Nie udało się wczytać użytkowników: $e')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    if (candidates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Wszyscy użytkownicy są już członkami.')),
+      );
+      return;
+    }
+
+    String? selectedId = candidates.first.id;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Dodaj członka'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: imie,
-                decoration: const InputDecoration(labelText: 'Imię'),
-              ),
-              TextField(
-                controller: nazwisko,
-                decoration: const InputDecoration(labelText: 'Nazwisko'),
-              ),
-              TextField(
-                controller: email,
-                decoration: const InputDecoration(labelText: 'E-mail'),
-              ),
-            ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Dodaj członka'),
+          content: DropdownButtonFormField<String>(
+            // ignore: deprecated_member_use
+            value: selectedId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Użytkownik'),
+            items: candidates
+                .map(
+                  (user) => DropdownMenuItem<String>(
+                    value: user.id,
+                    child: Text(
+                      user.displayName,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) => setDialogState(() => selectedId = value),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Anuluj'),
+            ),
+            FilledButton(
+              onPressed: selectedId == null
+                  ? null
+                  : () => Navigator.pop(ctx, true),
+              child: const Text('Dodaj'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Anuluj'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Dodaj'),
-          ),
-        ],
       ),
     );
-    if (ok != true || !mounted) return;
-    if (imie.text.trim().isEmpty || nazwisko.text.trim().isEmpty) return;
-    final member = Grzybiarz(
-      id: 'local-${DateTime.now().millisecondsSinceEpoch}',
-      imie: imie.text.trim(),
-      nazwisko: nazwisko.text.trim(),
-      email: email.text.trim().isEmpty ? null : email.text.trim(),
-    );
+    if (ok != true || !mounted || selectedId == null) return;
+    final member = candidates.firstWhere((user) => user.id == selectedId);
     await ref
         .read(grzybobraniaControllerProvider.notifier)
         .addMember(grzybobranieId, member);
@@ -362,6 +386,7 @@ class _ZadaniaTab extends ConsumerStatefulWidget {
 
 class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
   List<Zadanie> _zadania = const [];
+  final Map<String, String> _userNames = {};
   Object? _error;
   bool _loading = true;
 
@@ -369,8 +394,27 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadZadania();
+      if (mounted) {
+        unawaited(_loadUserNames());
+        unawaited(_loadZadania());
+      }
     });
+  }
+
+  Future<void> _loadUserNames() async {
+    try {
+      final users = await ref.read(grzybiarzRepositoryProvider).list();
+      if (!mounted) return;
+      setState(() {
+        _userNames
+          ..clear()
+          ..addEntries(
+            users.map((user) => MapEntry(user.id, user.displayName)),
+          );
+      });
+    } catch (_) {
+      // Assignee labels fall back to id below.
+    }
   }
 
   Future<void> _loadZadania() async {
@@ -408,6 +452,12 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
         _loading = false;
       });
     }
+  }
+
+  String _assigneeLabel(Zadanie zadanie) {
+    final id = zadanie.assignedToId;
+    if (id == null || id.isEmpty) return 'Nieprzypisane';
+    return _userNames[id] ?? 'id: $id';
   }
 
   @override
@@ -449,11 +499,12 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                         const SizedBox(height: 6),
                     itemBuilder: (context, index) {
                       final zadanie = _zadania[index];
+                      final status = zadanie.status?.label ?? 'Bez statusu';
                       return Card(
                         child: ListTile(
                           title: Text(zadanie.nazwa),
                           subtitle: Text(
-                            zadanie.status?.label ?? 'Bez statusu',
+                            '$status · ${_assigneeLabel(zadanie)}',
                           ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () async {

@@ -8,6 +8,8 @@ internal sealed class OsDbContext(DbContextOptions<OsDbContext> options) : DbCon
     public DbSet<GrzybobranieEntity> Grzybobrania => Set<GrzybobranieEntity>();
     public DbSet<GrzybiarzEntity> Grzybiarze => Set<GrzybiarzEntity>();
 
+    public DbSet<GrzybobranieCzlonekEntity> GrzybobranieCzlonkowie => Set<GrzybobranieCzlonekEntity>();
+
     public DbSet<ZadanieEntity> Zadania => Set<ZadanieEntity>();
 
     public DbSet<ChatMessageEntity> ChatMessages => Set<ChatMessageEntity>();
