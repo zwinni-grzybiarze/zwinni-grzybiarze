@@ -41,7 +41,11 @@ void main() {
 
     expect(creatorTextInput.readOnly, isTrue);
     expect(find.text('Przypisane do'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    final assigneeDropdown = find.ancestor(
+      of: find.text('Przypisane do'),
+      matching: find.byType(DropdownButtonFormField<String>),
+    );
+    await tester.tap(assigneeDropdown);
     await tester.pumpAndSettle();
     expect(find.text('Ada Las'), findsOneWidget);
   });

@@ -39,14 +39,17 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
   final _opis = TextEditingController();
   List<Grzybobranie> _grzybobrania = const [];
   List<Grzybiarz> _grzybiarze = const [];
+  List<Grzybiarz> _assigneeCandidates = const [];
   String _grzybobranieSelection = '';
   String _assignedToSelection = '';
   String? _grzybobraniaError;
   String? _grzybiarzeError;
+  String? _assigneesError;
   String? _createdById;
   ZadanieStatus _status = ZadanieStatus.otwarte;
   bool _loading = true;
   bool _saving = false;
+  bool _loadingAssignees = false;
   String? _existingId;
 
   @override
@@ -99,7 +102,45 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
         _status = z.status ?? ZadanieStatus.otwarte;
       }
     }
+    await _refreshAssigneeCandidates(clearInvalidSelection: false);
     if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _refreshAssigneeCandidates({bool clearInvalidSelection = true}) async {
+    setState(() {
+      _loadingAssignees = true;
+      _assigneesError = null;
+    });
+    try {
+      List<Grzybiarz> candidates;
+      if (_grzybobranieSelection.isEmpty) {
+        candidates = List.of(_grzybiarze);
+      } else {
+        candidates = await ref
+            .read(grzybobranieRepositoryProvider)
+            .listCzlonkowie(_grzybobranieSelection);
+        candidates.sort(
+          (left, right) => left.displayName.compareTo(right.displayName),
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        _assigneeCandidates = candidates;
+        if (clearInvalidSelection &&
+            _assignedToSelection.isNotEmpty &&
+            !_assigneeCandidates.any((u) => u.id == _assignedToSelection)) {
+          _assignedToSelection = '';
+        }
+        _loadingAssignees = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _assigneeCandidates = const [];
+        _assigneesError = e.toString();
+        _loadingAssignees = false;
+      });
+    }
   }
 
   @override
@@ -253,53 +294,6 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
                         const SizedBox(height: 12),
                         DropdownButtonFormField<String>(
                           // ignore: deprecated_member_use
-                          value: _assignedToSelection,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Przypisane do',
-                          ),
-                          items: [
-                            const DropdownMenuItem<String>(
-                              value: '',
-                              child: Text('Nieprzypisane'),
-                            ),
-                            ..._grzybiarze.map(
-                              (user) => DropdownMenuItem<String>(
-                                value: user.id,
-                                child: Text(
-                                  user.displayName,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                            if (_assignedToSelection.isNotEmpty &&
-                                !_grzybiarze.any(
-                                  (user) => user.id == _assignedToSelection,
-                                ))
-                              DropdownMenuItem<String>(
-                                value: _assignedToSelection,
-                                child: Text(
-                                  'Użytkownik (id: $_assignedToSelection)',
-                                ),
-                              ),
-                          ],
-                          onChanged: (value) => setState(
-                            () => _assignedToSelection = value ?? '',
-                          ),
-                        ),
-                        if (_grzybiarzeError != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            'Nie udało się wczytać listy użytkowników: '
-                            '$_grzybiarzeError',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<String>(
-                          // ignore: deprecated_member_use
                           value: _grzybobranieSelection,
                           isExpanded: true,
                           decoration: const InputDecoration(
@@ -330,15 +324,89 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
                                 ),
                               ),
                           ],
-                          onChanged: (value) => setState(
-                            () => _grzybobranieSelection = value ?? '',
-                          ),
+                          onChanged: (value) async {
+                            setState(() => _grzybobranieSelection = value ?? '');
+                            await _refreshAssigneeCandidates();
+                          },
                         ),
                         if (_grzybobraniaError != null) ...[
                           const SizedBox(height: 4),
                           Text(
                             'Nie udało się wczytać grzybobrań: '
                             '$_grzybobraniaError',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          // ignore: deprecated_member_use
+                          value: _assignedToSelection,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: _grzybobranieSelection.isEmpty
+                                ? 'Przypisane do'
+                                : 'Przypisane do (członek grzybobrania)',
+                          ),
+                          items: [
+                            const DropdownMenuItem<String>(
+                              value: '',
+                              child: Text('Nieprzypisane'),
+                            ),
+                            ..._assigneeCandidates.map(
+                              (user) => DropdownMenuItem<String>(
+                                value: user.id,
+                                child: Text(
+                                  user.displayName,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                            if (_assignedToSelection.isNotEmpty &&
+                                !_assigneeCandidates.any(
+                                  (user) => user.id == _assignedToSelection,
+                                ))
+                              DropdownMenuItem<String>(
+                                value: _assignedToSelection,
+                                child: Text(
+                                  'Użytkownik (id: $_assignedToSelection)',
+                                ),
+                              ),
+                          ],
+                          onChanged: _loadingAssignees
+                              ? null
+                              : (value) => setState(
+                                  () => _assignedToSelection = value ?? '',
+                                ),
+                        ),
+                        if (_grzybobranieSelection.isNotEmpty &&
+                            _assigneeCandidates.isEmpty &&
+                            _assigneesError == null &&
+                            !_loadingAssignees) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Brak członków grzybobrania — dodaj ich w zakładce Członkowie.',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                        if (_assigneesError != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Nie udało się wczytać listy przypisań: '
+                            '$_assigneesError',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ],
+                        if (_grzybiarzeError != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Nie udało się wczytać listy użytkowników: '
+                            '$_grzybiarzeError',
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.error,
                             ),
