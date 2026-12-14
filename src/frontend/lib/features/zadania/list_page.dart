@@ -40,9 +40,11 @@ class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(authControllerProvider, (previous, next) {
-      if (next.ready &&
-          (previous?.ready != true || previous?.user?.id != next.user?.id)) {
+    ref.listen(authControllerProvider.select((a) => (a.ready, a.user?.id)), (
+      previous,
+      next,
+    ) {
+      if (next.$1 && (previous?.$1 != true || previous?.$2 != next.$2)) {
         unawaited(_loadUserNames());
       }
     });

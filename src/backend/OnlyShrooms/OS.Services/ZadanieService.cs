@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using OS.Interfaces.Repositories;
 using OS.Interfaces.Services;
 using OS.Model;
@@ -7,7 +8,9 @@ namespace OS.Services;
 internal sealed class ZadanieService(
     IZadanieRepository repository,
     IGrzybobranieRepository grzybobranieRepository,
-    IGrzybiarzRepository grzybiarzRepository) : IZadanieService
+    IGrzybiarzRepository grzybiarzRepository,
+    IZadanieAssignmentNotifier assignmentNotifier,
+    ILogger<ZadanieService> logger) : IZadanieService
 {
     public Task<IReadOnlyList<Zadanie>> GetAllAsync(CancellationToken cancellationToken = default)
         => repository.GetAllAsync(cancellationToken);
@@ -30,7 +33,9 @@ internal sealed class ZadanieService(
         await ValidateGrzybobranieAsync(normalized.GrzybobranieId, cancellationToken);
         await ValidateAssignedToAsync(normalized.AssignedToId, cancellationToken);
 
-        return await repository.AddAsync(normalized, cancellationToken);
+        var created = await repository.AddAsync(normalized, cancellationToken);
+        await NotifyIfAssignedAsync(created, previousAssignedToId: null, cancellationToken);
+        return created;
     }
 
     public async Task<Zadanie?> UpdateAsync(
@@ -52,6 +57,7 @@ internal sealed class ZadanieService(
             throw new ForbiddenException("You are not allowed to edit this task.");
         }
 
+        var previousAssignedToId = existing.AssignedToId;
         var normalized = Normalize(zadanie);
         normalized.Id = id;
 
@@ -68,12 +74,44 @@ internal sealed class ZadanieService(
 
         await ValidateAssignedToAsync(normalized.AssignedToId, cancellationToken);
 
-        return await repository.UpdateAsync(
+        var updated = await repository.UpdateAsync(
             normalized,
             cancellationToken,
             updateGrzybobranieId,
             updateAssignedToId,
             authorizedCreatedById);
+
+        if (updated is not null && updateAssignedToId)
+        {
+            await NotifyIfAssignedAsync(updated, previousAssignedToId, cancellationToken);
+        }
+
+        return updated;
+    }
+
+    private async Task NotifyIfAssignedAsync(
+        Zadanie zadanie,
+        int? previousAssignedToId,
+        CancellationToken cancellationToken)
+    {
+        if (zadanie.AssignedToId is not int assigneeId || assigneeId == previousAssignedToId)
+        {
+            return;
+        }
+
+        try
+        {
+            await assignmentNotifier.NotifyAssignedAsync(zadanie.Id, assigneeId, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // Persistence already succeeded — push is best-effort (clients also refresh on tab focus).
+            logger.LogWarning(
+                ex,
+                "Failed to push TaskAssigned for zadanie {ZadanieId} to user {AssignedToId}.",
+                zadanie.Id,
+                assigneeId);
+        }
     }
 
     private async Task ValidateGrzybobranieAsync(int? grzybobranieId, CancellationToken cancellationToken)

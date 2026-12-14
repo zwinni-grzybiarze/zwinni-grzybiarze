@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onlyshrooms/core/page_response.dart';
+import 'package:onlyshrooms/data/zadanie/zadanie_hub_client.dart';
 import 'package:onlyshrooms/data/zadanie/zadanie_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/domain/status_zadania.dart';
@@ -8,11 +9,13 @@ import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
 void main() {
   late _FakeZadanieRepository repository;
+  late MockZadanieHubClient hub;
   late ZadaniaController controller;
 
   setUp(() {
     repository = _FakeZadanieRepository();
-    controller = ZadaniaController(repository);
+    hub = MockZadanieHubClient();
+    controller = ZadaniaController(repository, hub: hub);
   });
 
   tearDown(() {
@@ -42,7 +45,10 @@ void main() {
 
   test('loadList waits until authentication is ready', () async {
     var authReady = false;
-    final deferredController = ZadaniaController(repository, () => authReady);
+    final deferredController = ZadaniaController(
+      repository,
+      authReady: () => authReady,
+    );
     addTearDown(deferredController.dispose);
 
     await deferredController.loadList();
@@ -55,6 +61,56 @@ void main() {
 
     expect(deferredController.loading, isFalse);
     expect(repository.listCalls, 1);
+  });
+
+  test('silent refresh keeps existing list and does not flash loading', () async {
+    await controller.loadList(page: 0);
+    expect(controller.loading, isFalse);
+    expect(controller.page!.content, isNotEmpty);
+    final previous = controller.page;
+
+    repository.listCalls = 0;
+    final refresh = controller.loadList(showLoading: false);
+    expect(controller.loading, isFalse);
+    await refresh;
+
+    expect(controller.loading, isFalse);
+    expect(repository.listCalls, 1);
+    expect(controller.page, isNot(same(previous)));
+    expect(controller.page!.content, isNotEmpty);
+  });
+
+  test('setViewingZadania refreshes when tab becomes visible', () async {
+    await controller.loadList(page: 0);
+    repository.listCalls = 0;
+
+    controller.setViewingZadania(true);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(repository.listCalls, 1);
+
+    controller.setViewingZadania(true);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.listCalls, 1, reason: 'already viewing — no extra fetch');
+
+    controller.setViewingZadania(false);
+    controller.setViewingZadania(true);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.listCalls, 2);
+  });
+
+  test('assignment push silently refreshes the list', () async {
+    await controller.loadList(page: 0);
+    await controller.startAssignmentWatch('7');
+    repository.listCalls = 0;
+
+    hub.emit(
+      const TaskAssignedEvent(zadanieId: '99', assignedToId: '7'),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(repository.listCalls, 1);
+    expect(controller.loading, isFalse);
   });
 
   test('loadDetail stores a task and handles missing tasks', () async {

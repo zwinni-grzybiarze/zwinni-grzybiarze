@@ -3,6 +3,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dio/dio.dart';
 import 'package:onlyshrooms/core/config.dart';
 
+Future<String?> readStoredJwt() async {
+  const storage = FlutterSecureStorage();
+  try {
+    final secure = await storage.read(key: 'jwt');
+    if (secure != null && secure.isNotEmpty) return secure;
+  } catch (_) {}
+
+  final prefs = await SharedPreferences.getInstance();
+  final fromPrefs = prefs.getString('jwt');
+  if (fromPrefs != null && fromPrefs.isNotEmpty) return fromPrefs;
+  return null;
+}
+
 Dio createApiClient() {
   final dio = Dio(
     BaseOptions(
@@ -13,20 +26,10 @@ Dio createApiClient() {
     ),
   );
 
- final storage = const FlutterSecureStorage();
-
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) async {
-        String? token;
-        try {
-          token = await storage.read(key: 'jwt');
-        } catch (_) {}
-        if (token == null || token.isEmpty) {
-          final prefs = await SharedPreferences.getInstance();
-          token = prefs.getString('jwt');
-        }
-
+        final token = await readStoredJwt();
         if (token != null && token.isNotEmpty) {
           options.headers['Authorization'] = 'Bearer $token';
         }
