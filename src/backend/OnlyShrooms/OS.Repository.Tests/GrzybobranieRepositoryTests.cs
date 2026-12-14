@@ -134,4 +134,162 @@ public sealed class GrzybobranieRepositoryTests
 
         Assert.AreEqual(GrzybobranieStatus.ZAKONCZONE.ToString(), (string?)await command.ExecuteScalarAsync());
     }
+
+    private async Task<int> SeedUserAsync(OsDbContext context, string email)
+    {
+        var user = new GrzybiarzEntity
+        {
+            Email = email,
+            Imie = "Jan",
+            Nazwisko = "Kowalski",
+            EmailConfirmed = true,
+        };
+        context.Grzybiarze.Add(user);
+        await context.SaveChangesAsync();
+        return user.Id;
+    }
+
+    [TestMethod]
+    public async Task UpdateMemberRoleIfNotLastOrganizerAsync_LastOrganizer_ReturnsLastOrganizerAndPreservesRole()
+    {
+        var grzybobranie = await _repository.AddAsync(Create());
+        var userId = await SeedUserAsync(_context, "org1@example.test");
+        await _repository.AddMemberAsync(grzybobranie.Id, userId, RolaWGrzybobraniu.Organizator);
+
+        var result = await _repository.UpdateMemberRoleIfNotLastOrganizerAsync(
+            grzybobranie.Id,
+            userId,
+            RolaWGrzybobraniu.Grzybiarz);
+
+        Assert.AreEqual(MemberMutationResult.LastOrganizer, result);
+        Assert.IsTrue(await _repository.IsOrganizerAsync(grzybobranie.Id, userId));
+        Assert.AreEqual(1, await _repository.CountOrganizersAsync(grzybobranie.Id));
+    }
+
+    [TestMethod]
+    public async Task UpdateMemberRoleIfNotLastOrganizerAsync_TwoOrganizers_DemotesOneAndLeavesOne()
+    {
+        var grzybobranie = await _repository.AddAsync(Create());
+        var org1 = await SeedUserAsync(_context, "org1@example.test");
+        var org2 = await SeedUserAsync(_context, "org2@example.test");
+        await _repository.AddMemberAsync(grzybobranie.Id, org1, RolaWGrzybobraniu.Organizator);
+        await _repository.AddMemberAsync(grzybobranie.Id, org2, RolaWGrzybobraniu.Organizator);
+
+        var result = await _repository.UpdateMemberRoleIfNotLastOrganizerAsync(
+            grzybobranie.Id,
+            org1,
+            RolaWGrzybobraniu.Grzybiarz);
+
+        Assert.AreEqual(MemberMutationResult.Success, result);
+        Assert.IsFalse(await _repository.IsOrganizerAsync(grzybobranie.Id, org1));
+        Assert.IsTrue(await _repository.IsOrganizerAsync(grzybobranie.Id, org2));
+        Assert.AreEqual(1, await _repository.CountOrganizersAsync(grzybobranie.Id));
+    }
+
+    [TestMethod]
+    public async Task UpdateMemberRoleIfNotLastOrganizerAsync_PromoteGrzybiarzAndMissingMember_ReturnsExpectedResults()
+    {
+        var grzybobranie = await _repository.AddAsync(Create());
+        var memberId = await SeedUserAsync(_context, "member@example.test");
+        await _repository.AddMemberAsync(grzybobranie.Id, memberId, RolaWGrzybobraniu.Grzybiarz);
+
+        var promoted = await _repository.UpdateMemberRoleIfNotLastOrganizerAsync(
+            grzybobranie.Id,
+            memberId,
+            RolaWGrzybobraniu.Organizator);
+        var missing = await _repository.UpdateMemberRoleIfNotLastOrganizerAsync(
+            grzybobranie.Id,
+            99999,
+            RolaWGrzybobraniu.Grzybiarz);
+
+        Assert.AreEqual(MemberMutationResult.Success, promoted);
+        Assert.IsTrue(await _repository.IsOrganizerAsync(grzybobranie.Id, memberId));
+        Assert.AreEqual(MemberMutationResult.NotFound, missing);
+    }
+
+    [TestMethod]
+    public async Task RemoveMemberIfNotLastOrganizerAsync_RespectsLastOrganizerNonOrganizerAndMissing()
+    {
+        var grzybobranie = await _repository.AddAsync(Create());
+        var orgId = await SeedUserAsync(_context, "org@example.test");
+        var memberId = await SeedUserAsync(_context, "member@example.test");
+        await _repository.AddMemberAsync(grzybobranie.Id, orgId, RolaWGrzybobraniu.Organizator);
+        await _repository.AddMemberAsync(grzybobranie.Id, memberId, RolaWGrzybobraniu.Grzybiarz);
+
+        Assert.AreEqual(
+            MemberMutationResult.Success,
+            await _repository.RemoveMemberIfNotLastOrganizerAsync(grzybobranie.Id, memberId));
+        Assert.IsFalse(await _repository.IsMemberAsync(grzybobranie.Id, memberId));
+
+        Assert.AreEqual(
+            MemberMutationResult.LastOrganizer,
+            await _repository.RemoveMemberIfNotLastOrganizerAsync(grzybobranie.Id, orgId));
+        Assert.IsTrue(await _repository.IsOrganizerAsync(grzybobranie.Id, orgId));
+
+        Assert.AreEqual(
+            MemberMutationResult.NotFound,
+            await _repository.RemoveMemberIfNotLastOrganizerAsync(grzybobranie.Id, 99999));
+    }
+
+    [TestMethod]
+    public async Task ConcurrentDemoteAndRemove_WhenTwoOrganizers_NeverLeavesZeroOrganizers()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"os-last-org-{Guid.NewGuid():N}.db");
+        var connectionString = $"Data Source={dbPath};Default Timeout=30";
+
+        try
+        {
+            var options = new DbContextOptionsBuilder<OsDbContext>().UseSqlite(connectionString).Options;
+            int eventId;
+            int org1;
+            int org2;
+
+            await using (var setupContext = new OsDbContext(options))
+            {
+                await setupContext.Database.MigrateAsync();
+                var setupRepo = new GrzybobranieRepository(setupContext);
+                var created = await setupRepo.AddAsync(Create());
+                eventId = created.Id;
+                org1 = await SeedUserAsync(setupContext, "concurrent1@example.test");
+                org2 = await SeedUserAsync(setupContext, "concurrent2@example.test");
+                await setupRepo.AddMemberAsync(eventId, org1, RolaWGrzybobraniu.Organizator);
+                await setupRepo.AddMemberAsync(eventId, org2, RolaWGrzybobraniu.Organizator);
+            }
+
+            using var barrier = new Barrier(2);
+            var task1 = Task.Run(async () =>
+            {
+                await using var ctx = new OsDbContext(options);
+                var repo = new GrzybobranieRepository(ctx);
+                barrier.SignalAndWait();
+                return await repo.UpdateMemberRoleIfNotLastOrganizerAsync(eventId, org1, RolaWGrzybobraniu.Grzybiarz);
+            });
+            var task2 = Task.Run(async () =>
+            {
+                await using var ctx = new OsDbContext(options);
+                var repo = new GrzybobranieRepository(ctx);
+                barrier.SignalAndWait();
+                return await repo.RemoveMemberIfNotLastOrganizerAsync(eventId, org2);
+            });
+
+            var results = await Task.WhenAll(task1, task2);
+
+            Assert.AreEqual(1, results.Count(r => r == MemberMutationResult.Success));
+            Assert.AreEqual(1, results.Count(r => r == MemberMutationResult.LastOrganizer));
+
+            await using var verifyContext = new OsDbContext(options);
+            var verifyRepo = new GrzybobranieRepository(verifyContext);
+            Assert.AreEqual(1, await verifyRepo.CountOrganizersAsync(eventId));
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                var path = dbPath + suffix;
+                if (File.Exists(path))
+                    File.Delete(path);
+            }
+        }
+    }
 }

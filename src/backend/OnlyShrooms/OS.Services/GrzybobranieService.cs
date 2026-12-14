@@ -1,11 +1,14 @@
+using OS.Interfaces.Events;
 using OS.Interfaces.Repositories;
 using OS.Interfaces.Services;
 using OS.Model;
+using OS.Model.Events;
 
 namespace OS.Services;
 
 internal sealed class GrzybobranieService(
     IGrzybobranieRepository repository,
+    IDomainEventPublisher eventPublisher,
     IGrzybiarzRepository? grzybiarzRepository = null) : IGrzybobranieService
 {
     public Task<IReadOnlyList<Grzybobranie>> GetAllAsync(UserContext user, CancellationToken cancellationToken = default)
@@ -26,11 +29,14 @@ internal sealed class GrzybobranieService(
 
     public async Task<Grzybobranie?> UpdateAsync(int id, Grzybobranie grzybobranie, UserContext user, CancellationToken cancellationToken = default)
     {
+        var existing = await repository.GetByIdAsync(id, cancellationToken);
+        if (existing is null)
+            return null;
         if (!await CanManageEventAsync(id, user, cancellationToken))
             throw new ForbiddenException("Nie masz uprawnień do edycji tego grzybobrania.");
         var normalized = Normalize(grzybobranie);
         normalized.Id = id;
-        normalized.CreatedById = (await repository.GetByIdAsync(id, user,  cancellationToken))?.CreatedById;
+        normalized.CreatedById = existing.CreatedById;
         return await repository.UpdateAsync(normalized, cancellationToken);
     }
 
@@ -45,14 +51,13 @@ internal sealed class GrzybobranieService(
     {
         if (!Enum.IsDefined(role))
             throw new ValidationFailedException("Nieprawidłowa rola w grzybobraniu.");
+        if (await repository.GetByIdAsync(grzybobranieId, cancellationToken) is null)
+            throw new ValidationFailedException($"Grzybobranie {grzybobranieId} nie istnieje.");
         if (!await CanManageEventAsync(grzybobranieId, user, cancellationToken))
             throw new ForbiddenException("Tylko organizator może dodawać uczestników.");
         if (grzybiarzRepository is not null
             && await grzybiarzRepository.GetByIdAsync(grzybiarzId, cancellationToken) is null)
             throw new ValidationFailedException($"Grzybiarz {grzybiarzId} nie istnieje.");
-        var member = await repository.GetByIdAsync(grzybobranieId, user, cancellationToken);
-        if (member is null)
-            throw new ValidationFailedException($"Grzybobranie {grzybobranieId} nie istnieje.");
         if (await repository.IsMemberAsync(grzybobranieId, grzybiarzId, cancellationToken))
             throw new ValidationFailedException("Użytkownik jest już uczestnikiem tego grzybobrania.");
         return await repository.AddMemberAsync(grzybobranieId, grzybiarzId, role, cancellationToken);
@@ -64,29 +69,39 @@ internal sealed class GrzybobranieService(
             throw new ValidationFailedException("Nieprawidłowa rola w grzybobraniu.");
         if (!await CanManageEventAsync(grzybobranieId, user, cancellationToken))
             throw new ForbiddenException("Tylko organizator może zmieniać role.");
-        if (role == RolaWGrzybobraniu.Grzybiarz
-            && await repository.IsOrganizerAsync(grzybobranieId, grzybiarzId, cancellationToken)
-            && await repository.CountOrganizersAsync(grzybobranieId, cancellationToken) <= 1)
-            throw new ForbiddenException("Grzybobranie musi mieć co najmniej jednego organizatora.");
-        return await repository.UpdateMemberRoleAsync(grzybobranieId, grzybiarzId, role, cancellationToken);
+        var result = await repository.UpdateMemberRoleIfNotLastOrganizerAsync(grzybobranieId, grzybiarzId, role, cancellationToken);
+        return EnsureNotLastOrganizer(result);
     }
 
     public async Task<bool> RemoveMemberAsync(int grzybobranieId, int grzybiarzId, UserContext user, CancellationToken cancellationToken = default)
     {
-        if (!await CanManageEventAsync(grzybobranieId, user, cancellationToken))
+        var isSelfRemoval = user.UserId == grzybiarzId;
+        if (!isSelfRemoval && !await CanManageEventAsync(grzybobranieId, user, cancellationToken))
             throw new ForbiddenException("Tylko organizator może usuwać uczestników.");
-        if (user.UserId == grzybiarzId)
-            throw new ForbiddenException("Organizator nie może usunąć siebie z grzybobrania.");
-        if (await repository.IsOrganizerAsync(grzybobranieId, grzybiarzId, cancellationToken)
-            && await repository.CountOrganizersAsync(grzybobranieId, cancellationToken) <= 1)
+
+        var result = await repository.RemoveMemberIfNotLastOrganizerAsync(grzybobranieId, grzybiarzId, cancellationToken);
+        var removed = EnsureNotLastOrganizer(result);
+
+        if (removed)
+        {
+            await eventPublisher.PublishAsync(new GrzybobranieMemberRemovedEvent(grzybobranieId, grzybiarzId),
+                CancellationToken.None);
+        }
+
+        return removed;
+    }
+
+    private static bool EnsureNotLastOrganizer(MemberMutationResult result)
+    {
+        if (result == MemberMutationResult.LastOrganizer)
             throw new ForbiddenException("Grzybobranie musi mieć co najmniej jednego organizatora.");
-        return await repository.RemoveMemberAsync(grzybobranieId, grzybiarzId, cancellationToken);
+        return result == MemberMutationResult.Success;
     }
 
     private async Task<bool> CanManageEventAsync(int grzybobranieId, UserContext user, CancellationToken cancellationToken)
     {
         if (user.Rola == RolaUzytkownika.Admin)
-            return await repository.GetByIdAsync(grzybobranieId, user, cancellationToken) is not null;
+            return true;
         return await repository.IsOrganizerAsync(grzybobranieId, user.UserId, cancellationToken);
     }
 

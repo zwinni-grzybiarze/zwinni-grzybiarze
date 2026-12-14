@@ -1,7 +1,12 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using OS.Interfaces.Repositories;
 using OS.Model;
 using OS.Repository.Repositories;
+using EntityEventRole = OS.Entities.RolaWGrzybobraniu;
+using GrzybobranieEntity = OS.Entities.GrzybobranieEntity;
+using GrzybobranieMemberEntity = OS.Entities.GrzybobranieMemberEntity;
+using GrzybobranieStatusEntity = OS.Entities.GrzybobranieStatus;
 
 namespace OS.Repository.Tests;
 
@@ -174,5 +179,247 @@ public class GrzybiarzRepositoryTests
     {
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(
             () => _repository.UpdateAsync(new Grzybiarz { Id = 999, Email = "x@com.com" }));
+    }
+
+    [TestMethod]
+    public async Task DeleteAsync_UnknownId_ReturnsNotFound()
+    {
+        var result = await _repository.DeleteAsync(999);
+
+        Assert.AreEqual(DeleteGrzybiarzResult.NotFound, result);
+    }
+
+    private async Task<int> SeedForayWithMembersAsync(
+        params (int GrzybiarzId, EntityEventRole Role)[] members)
+    {
+        var foray = new GrzybobranieEntity
+        {
+            Nazwa = "Wyprawa",
+            Lokalizacja = "Las",
+            DataOd = DateTime.UtcNow,
+            DataDo = DateTime.UtcNow.AddHours(4),
+            Status = GrzybobranieStatusEntity.PLANOWANE,
+        };
+        _context.Grzybobrania.Add(foray);
+        await _context.SaveChangesAsync();
+
+        _context.GrzybobranieMembers.AddRange(members.Select(m => new GrzybobranieMemberEntity
+        {
+            GrzybobranieId = foray.Id,
+            GrzybiarzId = m.GrzybiarzId,
+            Rola = m.Role,
+            JoinedAtUtc = DateTime.UtcNow,
+        }));
+        await _context.SaveChangesAsync();
+        return foray.Id;
+    }
+
+    [TestMethod]
+    public async Task DeleteAsync_SoleOrganizer_ReturnsSoleOrganizerAndPreservesUserAndMembership()
+    {
+        var soleOrganizer = await _repository.AddAsync(Create());
+        var otherUser = await _repository.AddAsync(new Grzybiarz { Email = "other@com.com", Imie = "Jan", Nazwisko = "Nowak" });
+        var forayId = await SeedForayWithMembersAsync(
+            (soleOrganizer.Id, EntityEventRole.Organizator),
+            (otherUser.Id, EntityEventRole.Grzybiarz));
+
+        var result = await _repository.DeleteAsync(soleOrganizer.Id);
+
+        Assert.AreEqual(DeleteGrzybiarzResult.SoleOrganizer, result);
+        Assert.IsNotNull(await _repository.GetByIdAnyStatusAsync(soleOrganizer.Id));
+        Assert.IsTrue(await _context.GrzybobranieMembers.AnyAsync(
+            m => m.GrzybobranieId == forayId && m.GrzybiarzId == soleOrganizer.Id));
+    }
+
+    [TestMethod]
+    public async Task DeleteAsync_CoOrganizer_DeletesUserAndKeepsRemainingOrganizer()
+    {
+        var target = await _repository.AddAsync(Create());
+        var coOrganizer = await _repository.AddAsync(new Grzybiarz { Email = "co@com.com", Imie = "Jan", Nazwisko = "Nowak" });
+        var forayId = await SeedForayWithMembersAsync(
+            (target.Id, EntityEventRole.Organizator),
+            (coOrganizer.Id, EntityEventRole.Organizator));
+
+        var result = await _repository.DeleteAsync(target.Id);
+
+        Assert.AreEqual(DeleteGrzybiarzResult.Deleted, result);
+        Assert.IsNull(await _repository.GetByIdAnyStatusAsync(target.Id));
+        Assert.IsFalse(await _context.GrzybobranieMembers.AnyAsync(
+            m => m.GrzybobranieId == forayId && m.GrzybiarzId == target.Id));
+        Assert.IsTrue(await _context.GrzybobranieMembers.AnyAsync(
+            m => m.GrzybobranieId == forayId && m.GrzybiarzId == coOrganizer.Id));
+    }
+
+    [TestMethod]
+    public async Task DeleteAsync_RegularMember_DeletesUserAndCascadesMembership()
+    {
+        var organizer = await _repository.AddAsync(Create());
+        var member = await _repository.AddAsync(new Grzybiarz { Email = "member@com.com", Imie = "Jan", Nazwisko = "Nowak" });
+        var forayId = await SeedForayWithMembersAsync(
+            (organizer.Id, EntityEventRole.Organizator),
+            (member.Id, EntityEventRole.Grzybiarz));
+
+        var result = await _repository.DeleteAsync(member.Id);
+
+        Assert.AreEqual(DeleteGrzybiarzResult.Deleted, result);
+        Assert.IsNull(await _repository.GetByIdAnyStatusAsync(member.Id));
+        Assert.IsFalse(await _context.GrzybobranieMembers.AnyAsync(
+            m => m.GrzybobranieId == forayId && m.GrzybiarzId == member.Id));
+    }
+
+    [TestMethod]
+    public async Task UpdateRoleIfNotLastAdminAsync_LastConfirmedAdmin_ReturnsLastAdminAndPreservesRole()
+    {
+        var soleAdmin = await _repository.AddAsync(new Grzybiarz
+        {
+            Email = "admin1@com.com",
+            Imie = "Jan",
+            Nazwisko = "Admin",
+            EmailConfirmed = true,
+            Rola = RolaUzytkownika.Admin,
+        });
+        await _repository.AddAsync(new Grzybiarz
+        {
+            Email = "unconfirmed-admin@com.com",
+            Imie = "Niepotwierdzony",
+            Nazwisko = "Admin",
+            EmailConfirmed = false,
+            Rola = RolaUzytkownika.Admin,
+        });
+
+        var (result, updated) = await _repository.UpdateRoleIfNotLastAdminAsync(soleAdmin.Id, RolaUzytkownika.Uzytkownik);
+
+        Assert.AreEqual(UpdateGrzybiarzRoleResult.LastAdmin, result);
+        Assert.IsNull(updated);
+        var persisted = await _repository.GetByIdAnyStatusAsync(soleAdmin.Id);
+        Assert.IsNotNull(persisted);
+        Assert.AreEqual(RolaUzytkownika.Admin, persisted.Rola);
+    }
+
+    [TestMethod]
+    public async Task UpdateRoleIfNotLastAdminAsync_TwoConfirmedAdmins_DemotesOneAndLeavesOne()
+    {
+        var admin1 = await _repository.AddAsync(new Grzybiarz
+        {
+            Email = "admin1@com.com",
+            Imie = "Jan",
+            Nazwisko = "Pierwszy",
+            EmailConfirmed = true,
+            Rola = RolaUzytkownika.Admin,
+        });
+        var admin2 = await _repository.AddAsync(new Grzybiarz
+        {
+            Email = "admin2@com.com",
+            Imie = "Anna",
+            Nazwisko = "Druga",
+            EmailConfirmed = true,
+            Rola = RolaUzytkownika.Admin,
+        });
+
+        var (result, updated) = await _repository.UpdateRoleIfNotLastAdminAsync(admin1.Id, RolaUzytkownika.Uzytkownik);
+
+        Assert.AreEqual(UpdateGrzybiarzRoleResult.Updated, result);
+        Assert.IsNotNull(updated);
+        Assert.AreEqual(RolaUzytkownika.Uzytkownik, updated.Rola);
+
+        var remaining = await _repository.GetByIdAnyStatusAsync(admin2.Id);
+        Assert.IsNotNull(remaining);
+        Assert.AreEqual(RolaUzytkownika.Admin, remaining.Rola);
+    }
+
+    [TestMethod]
+    public async Task UpdateRoleIfNotLastAdminAsync_PromoteRegularUserAndMissingUser_ReturnsExpectedResults()
+    {
+        var regular = await _repository.AddAsync(new Grzybiarz
+        {
+            Email = "user@com.com",
+            Imie = "Jan",
+            Nazwisko = "Kowalski",
+            EmailConfirmed = true,
+            Rola = RolaUzytkownika.Uzytkownik,
+        });
+
+        var (promotedResult, promotedUser) = await _repository.UpdateRoleIfNotLastAdminAsync(regular.Id, RolaUzytkownika.Admin);
+        var (missingResult, missingUser) = await _repository.UpdateRoleIfNotLastAdminAsync(99999, RolaUzytkownika.Uzytkownik);
+
+        Assert.AreEqual(UpdateGrzybiarzRoleResult.Updated, promotedResult);
+        Assert.IsNotNull(promotedUser);
+        Assert.AreEqual(RolaUzytkownika.Admin, promotedUser.Rola);
+        Assert.AreEqual(UpdateGrzybiarzRoleResult.NotFound, missingResult);
+        Assert.IsNull(missingUser);
+    }
+
+    [TestMethod]
+    public async Task UpdateRoleIfNotLastAdminAsync_ConcurrentDemotions_WhenTwoAdmins_NeverLeavesZeroAdmins()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"os-last-admin-{Guid.NewGuid():N}.db");
+        var connectionString = $"Data Source={dbPath};Default Timeout=30";
+
+        try
+        {
+            var options = new DbContextOptionsBuilder<OsDbContext>().UseSqlite(connectionString).Options;
+            int admin1Id;
+            int admin2Id;
+
+            await using (var setupContext = new OsDbContext(options))
+            {
+                await setupContext.Database.MigrateAsync();
+                var setupRepo = new GrzybiarzRepository(setupContext);
+                var admin1 = await setupRepo.AddAsync(new Grzybiarz
+                {
+                    Email = "concurrent-admin1@com.com",
+                    Imie = "Admin",
+                    Nazwisko = "Jeden",
+                    EmailConfirmed = true,
+                    Rola = RolaUzytkownika.Admin,
+                });
+                var admin2 = await setupRepo.AddAsync(new Grzybiarz
+                {
+                    Email = "concurrent-admin2@com.com",
+                    Imie = "Admin",
+                    Nazwisko = "Dwa",
+                    EmailConfirmed = true,
+                    Rola = RolaUzytkownika.Admin,
+                });
+                admin1Id = admin1.Id;
+                admin2Id = admin2.Id;
+            }
+
+            using var barrier = new Barrier(2);
+            var task1 = Task.Run(async () =>
+            {
+                await using var ctx = new OsDbContext(options);
+                var repo = new GrzybiarzRepository(ctx);
+                barrier.SignalAndWait();
+                return (await repo.UpdateRoleIfNotLastAdminAsync(admin1Id, RolaUzytkownika.Uzytkownik)).Result;
+            });
+            var task2 = Task.Run(async () =>
+            {
+                await using var ctx = new OsDbContext(options);
+                var repo = new GrzybiarzRepository(ctx);
+                barrier.SignalAndWait();
+                return (await repo.UpdateRoleIfNotLastAdminAsync(admin2Id, RolaUzytkownika.Uzytkownik)).Result;
+            });
+
+            var results = await Task.WhenAll(task1, task2);
+
+            Assert.AreEqual(1, results.Count(r => r == UpdateGrzybiarzRoleResult.Updated));
+            Assert.AreEqual(1, results.Count(r => r == UpdateGrzybiarzRoleResult.LastAdmin));
+
+            await using var verifyContext = new OsDbContext(options);
+            var remainingAdmins = await verifyContext.Grzybiarze.CountAsync(
+                u => u.EmailConfirmed && u.Rola == Entities.RolaUzytkownika.Admin);
+            Assert.AreEqual(1, remainingAdmins);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                var path = dbPath + suffix;
+                if (File.Exists(path))
+                    File.Delete(path);
+            }
+        }
     }
 }

@@ -1,14 +1,17 @@
 using System.Net;
 using System.Security.Claims;
+using OS.Interfaces.Events;
 using OS.Interfaces.Repositories;
 using OS.Interfaces.Services;
 using OS.Model;
+using OS.Model.Events;
 using OS.Services.Security;
 
 namespace OS.Services;
 
 internal sealed class GrzybiarzService(
     IGrzybiarzRepository repository,
+    IDomainEventPublisher eventPublisher,
     IEmailSender? emailSender = null,
     IAuthEmailLinks? authEmailLinks = null) : IGrzybiarzService
 {
@@ -132,12 +135,23 @@ internal sealed class GrzybiarzService(
     {
         if (caller.Rola != RolaUzytkownika.Admin)
             throw new ForbiddenException("Tylko administrator może zarządzać użytkownikami.");
-        var user = await repository.GetByIdAnyStatusAsync(userId, cancellationToken);
-        if (user is null)
-            return null;
-        user.UpdateRole(role);
-        await repository.UpdateAsync(user, cancellationToken);
-        return user;
+        if (!Enum.IsDefined(role))
+            throw new ValidationFailedException("Nieprawidłowa rola użytkownika.");
+
+        var (result, updated) = await repository.UpdateRoleIfNotLastAdminAsync(userId, role, cancellationToken);
+        switch (result)
+        {
+            case UpdateGrzybiarzRoleResult.Updated:
+                if (role != RolaUzytkownika.Admin)
+                    await eventPublisher.PublishAsync(new GrzybiarzDemotedFromAdminEvent(userId), CancellationToken.None);
+                return updated;
+            case UpdateGrzybiarzRoleResult.NotFound:
+                return null;
+            case UpdateGrzybiarzRoleResult.LastAdmin:
+                throw new ForbiddenException("System musi mieć co najmniej jednego administratora.");
+            default:
+                throw new InvalidOperationException($"Unexpected role update result: {result}");
+        }
     }
 
     public async Task<bool> DeleteAsync(int userId, UserContext caller, CancellationToken cancellationToken = default)
@@ -146,11 +160,22 @@ internal sealed class GrzybiarzService(
             throw new ForbiddenException("Tylko administrator może zarządzać użytkownikami.");
         if (caller.UserId == userId)
             throw new ForbiddenException("Administrator nie może usunąć własnego konta.");
-        var user = await repository.GetByIdAnyStatusAsync(userId, cancellationToken);
-        if (user is null)
-            return false;
-        await repository.DeleteAsync(userId, cancellationToken);
-        return true;
+
+        var result = await repository.DeleteAsync(userId, cancellationToken);
+        switch (result)
+        {
+            case DeleteGrzybiarzResult.Deleted:
+                await eventPublisher.PublishAsync(new GrzybiarzDeletedEvent(userId), CancellationToken.None);
+                return true;
+            case DeleteGrzybiarzResult.NotFound:
+                return false;
+            case DeleteGrzybiarzResult.SoleOrganizer:
+                throw new ForbiddenException("Nie można usunąć użytkownika będącego jedynym organizatorem grzybobrania.");
+            case DeleteGrzybiarzResult.LastAdmin:
+                throw new ForbiddenException("System musi mieć co najmniej jednego administratora.");
+            default:
+                throw new InvalidOperationException($"Unexpected delete result: {result}");
+        }
     }
 
     private void EnsureEmailChangeConfigured()

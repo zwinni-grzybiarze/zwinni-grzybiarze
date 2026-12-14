@@ -8,32 +8,62 @@ using OS.WebApi.Mapping;
 namespace OS.WebApi.Hubs;
 
 [Authorize]
-public sealed class ChatHub(IChatService chatService, CurrentUserResolver currentUserResolver) : Hub
+public sealed class ChatHub(
+    IChatService chatService,
+    CurrentUserResolver currentUserResolver,
+    ChatRoomConnectionManager connectionManager) : Hub
 {
     public async Task JoinRoom(string roomId)
     {
         var normalized = NormalizeRoomIdOrThrow(roomId);
-        var caller = await ResolveCallerAsync();
+        var ct = Context.ConnectionAborted;
+        var caller = await ResolveCallerAsync(ct);
+        await EnsureRoomAccessOrThrowAsync(normalized, caller, ct);
+
+        if (!connectionManager.Track(caller.UserId, Context.ConnectionId, normalized, ct))
+        {
+            ct.ThrowIfCancellationRequested();
+            throw new HubException("Nie można zapisać połączenia");
+        }
+        // Re-check membership and current role/profile after joining the SignalR group
+        // so a concurrent removal, demotion, or deletion cannot leave the connection subscribed.
+        var addedToGroup = false;
         try
         {
-            await chatService.GetHistoryAsync(normalized, caller, limit: 1);
-        }
-        catch (ValidationFailedException ex)
-        {
-            throw new HubException(ex.Message);
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new HubException(ex.Message);
-        }
+            await Groups.AddToGroupAsync(Context.ConnectionId, normalized, ct);
+            addedToGroup = true;
 
-        await Groups.AddToGroupAsync(Context.ConnectionId, normalized);
+            caller = await ResolveCallerAsync(ct);
+            await EnsureRoomAccessOrThrowAsync(normalized, caller, ct);
+
+            ct.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            connectionManager.UntrackRoom(Context.ConnectionId, normalized);
+            if (addedToGroup)
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, normalized);
+            throw;
+        }
     }
 
     public async Task LeaveRoom(string roomId)
     {
         var normalized = NormalizeRoomIdOrThrow(roomId);
+        connectionManager.UntrackRoom(Context.ConnectionId, normalized);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, normalized);
+    }
+
+    public override async Task OnConnectedAsync()
+    {
+        connectionManager.Connect(Context.ConnectionId);
+        await base.OnConnectedAsync();
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        connectionManager.Untrack(Context.ConnectionId);
+        await base.OnDisconnectedAsync(exception);
     }
 
     public async Task SendMessage(string roomId, string body)
@@ -55,9 +85,27 @@ public sealed class ChatHub(IChatService chatService, CurrentUserResolver curren
         }
     }
 
-    private async Task<UserContext> ResolveCallerAsync()
+    private async Task EnsureRoomAccessOrThrowAsync(string normalizedRoomId,
+        UserContext caller,
+        CancellationToken ct = default)
     {
-        var user = await currentUserResolver.ResolveAsync(Context.User)
+        try
+        {
+            await chatService.GetHistoryAsync(normalizedRoomId, caller, limit: 1, cancellationToken: ct);
+        }
+        catch (ValidationFailedException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+        catch (ForbiddenException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+    }
+
+    private async Task<UserContext> ResolveCallerAsync(CancellationToken ct = default)
+    {
+        var user = await currentUserResolver.ResolveAsync(Context.User, ct)
             ?? throw new HubException("A registered user profile is required.");
         return new UserContext(user.Id, user.Rola);
     }

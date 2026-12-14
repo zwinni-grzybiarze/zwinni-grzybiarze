@@ -17,5 +17,7 @@ public interface IGrzybobranieRepository
     Task<bool> IsOrganizerAsync(int grzybobranieId, int grzybiarzId, CancellationToken cancellationToken = default);
     Task<int> CountOrganizersAsync(int grzybobranieId, CancellationToken cancellationToken = default);
     Task<bool> UpdateMemberRoleAsync(int grzybobranieId, int grzybiarzId, RolaWGrzybobraniu role, CancellationToken cancellationToken = default);
+    Task<MemberMutationResult> UpdateMemberRoleIfNotLastOrganizerAsync(int grzybobranieId, int grzybiarzId, RolaWGrzybobraniu role, CancellationToken cancellationToken = default);
     Task<bool> RemoveMemberAsync(int grzybobranieId, int grzybiarzId, CancellationToken cancellationToken = default);
+    Task<MemberMutationResult> RemoveMemberIfNotLastOrganizerAsync(int grzybobranieId, int grzybiarzId, CancellationToken cancellationToken = default);
 }

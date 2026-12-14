@@ -116,7 +116,6 @@ class HttpGrzybobranieRepository implements GrzybobranieRepository {
       data: {
         ...current,
         'status': 'Zarchiwizowane',
-        'grzybobranieId': null,
       },
     );
   }

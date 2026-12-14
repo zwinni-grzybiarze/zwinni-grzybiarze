@@ -12,6 +12,8 @@ public static class ChatRooms
 
     public const int MaxHistoryLimit = 100;
 
+    public static string ForGrzybobranie(int id) => $"grzybobranie:{id}";
+
     public static string NormalizeRoomId(string? roomId)
     {
         var value = roomId?.Trim();

@@ -224,7 +224,7 @@ public sealed class GrzybobranieApiTests
     }
 
     [TestMethod]
-    public async Task DeleteMember_RegularMemberIsForbiddenAndOrganizerCannotRemoveSelf()
+    public async Task DeleteMember_RegularMemberIsForbiddenAndLastOrganizerCannotRemoveSelf()
     {
         var (organizerClient, organizer, _) = await _factory.CreateJwtClientAsync(
             email: $"organizer-{Guid.NewGuid():N}@example.test");
@@ -250,6 +250,68 @@ public sealed class GrzybobranieApiTests
 
             Assert.AreEqual(HttpStatusCode.Forbidden, forbidden.StatusCode);
             Assert.AreEqual(HttpStatusCode.Forbidden, selfRemoval.StatusCode);
+        }
+    }
+
+    [TestMethod]
+    public async Task DeleteMember_RegularMemberCanLeaveSelf()
+    {
+        var (organizerClient, _, _) = await _factory.CreateJwtClientAsync(
+            email: $"organizer-{Guid.NewGuid():N}@example.test");
+        var (memberClient, member, _) = await _factory.CreateJwtClientAsync(
+            email: $"member-{Guid.NewGuid():N}@example.test");
+        using (organizerClient)
+        using (memberClient)
+        {
+            var create = await organizerClient.PostAsJsonAsync(
+                "/api/grzybobrania",
+                ValidRequest("Wyprawa"));
+            var created = await create.Content.ReadFromJsonAsync<JsonElement>();
+            var id = created.GetProperty("grzybobranieId").GetInt32();
+            var addMember = await organizerClient.PostAsJsonAsync(
+                $"/api/grzybobrania/{id}/members",
+                new { grzybiarzId = member.Id, rola = "Grzybiarz" });
+            Assert.AreEqual(HttpStatusCode.Created, addMember.StatusCode);
+
+            var leave = await memberClient.DeleteAsync(
+                $"/api/grzybobrania/{id}/members/{member.Id}");
+            Assert.AreEqual(HttpStatusCode.NoContent, leave.StatusCode);
+
+            var members = await organizerClient.GetFromJsonAsync<JsonElement>(
+                $"/api/grzybobrania/{id}/members");
+            Assert.AreEqual(1, members.GetArrayLength());
+            Assert.AreNotEqual(member.Id, members[0].GetProperty("grzybiarzId").GetInt32());
+        }
+    }
+
+    [TestMethod]
+    public async Task DeleteMember_OrganizerCanLeaveAfterPromotingAnotherOrganizer()
+    {
+        var (organizerClient, organizer, _) = await _factory.CreateJwtClientAsync(
+            email: $"organizer-{Guid.NewGuid():N}@example.test");
+        var (coOrganizerClient, coOrganizer, _) = await _factory.CreateJwtClientAsync(
+            email: $"co-organizer-{Guid.NewGuid():N}@example.test");
+        using (organizerClient)
+        using (coOrganizerClient)
+        {
+            var create = await organizerClient.PostAsJsonAsync(
+                "/api/grzybobrania",
+                ValidRequest("Wyprawa"));
+            var created = await create.Content.ReadFromJsonAsync<JsonElement>();
+            var id = created.GetProperty("grzybobranieId").GetInt32();
+            var addMember = await organizerClient.PostAsJsonAsync(
+                $"/api/grzybobrania/{id}/members",
+                new { grzybiarzId = coOrganizer.Id, rola = "Organizator" });
+            Assert.AreEqual(HttpStatusCode.Created, addMember.StatusCode);
+
+            var leave = await organizerClient.DeleteAsync(
+                $"/api/grzybobrania/{id}/members/{organizer.Id}");
+            Assert.AreEqual(HttpStatusCode.NoContent, leave.StatusCode);
+
+            var members = await coOrganizerClient.GetFromJsonAsync<JsonElement>(
+                $"/api/grzybobrania/{id}/members");
+            Assert.AreEqual(1, members.GetArrayLength());
+            Assert.AreEqual(coOrganizer.Id, members[0].GetProperty("grzybiarzId").GetInt32());
         }
     }
 
@@ -290,11 +352,28 @@ public sealed class GrzybobranieApiTests
     }
 
     [TestMethod]
-    public async Task Put_UnknownId_ReturnsForbidden()
+    public async Task Put_UnknownId_ReturnsNotFoundForUserAndAdmin()
     {
         var response = await _client.PutAsJsonAsync("/api/grzybobrania/999999", ValidRequest());
+        Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
 
-        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+        var (adminClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        using (adminClient)
+        {
+            var adminResponse = await adminClient.PutAsJsonAsync("/api/grzybobrania/999999", ValidRequest());
+            Assert.AreEqual(HttpStatusCode.NotFound, adminResponse.StatusCode);
+        }
+    }
+
+    [TestMethod]
+    public async Task AddMember_UnknownGrzybobranie_ReturnsBadRequest()
+    {
+        var (_, user, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Uzytkownik);
+        var response = await _client.PostAsJsonAsync(
+            "/api/grzybobrania/999999/members",
+            new { grzybiarzId = user.Id, rola = "Grzybiarz" });
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [TestMethod]
