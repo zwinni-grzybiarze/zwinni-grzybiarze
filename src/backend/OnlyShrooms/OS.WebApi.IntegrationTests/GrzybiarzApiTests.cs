@@ -373,6 +373,54 @@ public sealed partial class GrzybiarzApiTests
     }
 
     [TestMethod]
+    public async Task UpdateRole_LastAdminSelfDemotion_Returns403AndPreservesAdminRole()
+    {
+        using var isolatedFactory = new ApiFactory();
+        var (adminClient, admin, _) = await isolatedFactory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        using (adminClient)
+        {
+            var response = await adminClient.PutAsJsonAsync($"/api/grzybiarze/{admin.Id}/role", new
+            {
+                rola = "Uzytkownik",
+            });
+
+            Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+
+            var me = await adminClient.GetFromJsonAsync<JsonElement>("/api/grzybiarze/me");
+            Assert.AreEqual("Admin", me.GetProperty("rola").GetString());
+        }
+    }
+
+    [TestMethod]
+    public async Task UpdateRole_TwoAdmins_AllowsSelfDemotionAndLeavesRemainingAdmin()
+    {
+        using var isolatedFactory = new ApiFactory();
+        var (admin1Client, admin1, _) = await isolatedFactory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        var (admin2Client, admin2, _) = await isolatedFactory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        using (admin1Client)
+        using (admin2Client)
+        {
+            var selfDemote = await admin1Client.PutAsJsonAsync($"/api/grzybiarze/{admin1.Id}/role", new
+            {
+                rola = "Uzytkownik",
+            });
+
+            Assert.AreEqual(HttpStatusCode.OK, selfDemote.StatusCode);
+            var body = await selfDemote.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.AreEqual("Uzytkownik", body.GetProperty("rola").GetString());
+
+            var admin2Me = await admin2Client.GetFromJsonAsync<JsonElement>("/api/grzybiarze/me");
+            Assert.AreEqual("Admin", admin2Me.GetProperty("rola").GetString());
+
+            var demoteLastAdmin = await admin2Client.PutAsJsonAsync($"/api/grzybiarze/{admin2.Id}/role", new
+            {
+                rola = "Uzytkownik",
+            });
+            Assert.AreEqual(HttpStatusCode.Forbidden, demoteLastAdmin.StatusCode);
+        }
+    }
+
+    [TestMethod]
     public async Task DeleteByAdmin_AdminUser_DeletesTargetAndReturns204()
     {
         var (adminClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
@@ -403,6 +451,50 @@ public sealed partial class GrzybiarzApiTests
 
             var me = await adminClient.GetAsync("/api/grzybiarze/me");
             Assert.AreEqual(HttpStatusCode.OK, me.StatusCode);
+        }
+    }
+
+    [TestMethod]
+    public async Task DeleteByAdmin_SoleOrganizerOfForay_Returns403AndKeepsAccountAndForay()
+    {
+        var (adminClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        var (organizerClient, organizer, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Uzytkownik);
+        var (coOrganizerClient, coOrganizer, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Uzytkownik);
+        using (adminClient)
+        using (organizerClient)
+        using (coOrganizerClient)
+        {
+            var createForay = await organizerClient.PostAsJsonAsync("/api/grzybobrania", new
+            {
+                nazwa = "Wyprawa jedynego organizatora",
+                opis = "Test",
+                lokalizacja = "Las",
+                dataOd = "2026-09-01T08:00:00Z",
+                dataDo = "2026-09-01T16:00:00Z",
+                status = "PLANOWANE",
+            });
+            Assert.AreEqual(HttpStatusCode.Created, createForay.StatusCode);
+            var forayId = (await createForay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("grzybobranieId").GetInt32();
+
+            var blockedDelete = await adminClient.DeleteAsync($"/api/grzybiarze/{organizer.Id}");
+            Assert.AreEqual(HttpStatusCode.Forbidden, blockedDelete.StatusCode);
+
+            var meStillOk = await organizerClient.GetAsync("/api/grzybiarze/me");
+            Assert.AreEqual(HttpStatusCode.OK, meStillOk.StatusCode);
+
+            var addSecondOrganizer = await organizerClient.PostAsJsonAsync(
+                $"/api/grzybobrania/{forayId}/members",
+                new { grzybiarzId = coOrganizer.Id, rola = "Organizator" });
+            Assert.AreEqual(HttpStatusCode.Created, addSecondOrganizer.StatusCode);
+
+            var allowedDelete = await adminClient.DeleteAsync($"/api/grzybiarze/{organizer.Id}");
+            Assert.AreEqual(HttpStatusCode.NoContent, allowedDelete.StatusCode);
+
+            var membersResponse = await coOrganizerClient.GetAsync($"/api/grzybobrania/{forayId}/members");
+            Assert.AreEqual(HttpStatusCode.OK, membersResponse.StatusCode);
+            var members = await membersResponse.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.AreEqual(1, members.GetArrayLength());
+            Assert.AreEqual(coOrganizer.Id, members[0].GetProperty("grzybiarzId").GetInt32());
         }
     }
 

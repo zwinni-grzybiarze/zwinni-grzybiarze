@@ -117,6 +117,25 @@ internal sealed class GrzybobranieRepository(OsDbContext context) : IGrzybobrani
         return true;
     }
 
+    public async Task<MemberMutationResult> UpdateMemberRoleIfNotLastOrganizerAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        ModelEventRole role,
+        CancellationToken cancellationToken = default)
+    {
+        var entityRole = (EntityEventRole)role;
+        var affected = await QueryMemberWhenAllowed(
+                grzybobranieId,
+                grzybiarzId,
+                allowLastOrganizer: entityRole == EntityEventRole.Organizator)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.Rola, entityRole), cancellationToken);
+
+        if (affected > 0)
+            DetachTrackedMember(grzybobranieId, grzybiarzId);
+
+        return await ResolveMemberMutationResultAsync(grzybobranieId, grzybiarzId, affected, cancellationToken);
+    }
+
     public async Task<bool> RemoveMemberAsync(int grzybobranieId, int grzybiarzId, CancellationToken cancellationToken = default)
     {
         var member = await context.GrzybobranieMembers.SingleOrDefaultAsync(
@@ -127,5 +146,57 @@ internal sealed class GrzybobranieRepository(OsDbContext context) : IGrzybobrani
         context.GrzybobranieMembers.Remove(member);
         await context.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    public async Task<MemberMutationResult> RemoveMemberIfNotLastOrganizerAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        CancellationToken cancellationToken = default)
+    {
+        var affected = await QueryMemberWhenAllowed(grzybobranieId, grzybiarzId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        if (affected > 0)
+            DetachTrackedMember(grzybobranieId, grzybiarzId);
+
+        return await ResolveMemberMutationResultAsync(grzybobranieId, grzybiarzId, affected, cancellationToken);
+    }
+
+    private IQueryable<GrzybobranieMemberEntity> QueryMemberWhenAllowed(
+        int grzybobranieId,
+        int grzybiarzId,
+        bool allowLastOrganizer = false)
+        => context.GrzybobranieMembers.Where(m =>
+            m.GrzybobranieId == grzybobranieId
+            && m.GrzybiarzId == grzybiarzId
+            && (allowLastOrganizer
+                || m.Rola != EntityEventRole.Organizator
+                || context.GrzybobranieMembers.Any(other =>
+                    other.GrzybobranieId == grzybobranieId
+                    && other.GrzybiarzId != grzybiarzId
+                    && other.Rola == EntityEventRole.Organizator)));
+
+    private async Task<MemberMutationResult> ResolveMemberMutationResultAsync(
+        int grzybobranieId,
+        int grzybiarzId,
+        int affectedRows,
+        CancellationToken cancellationToken)
+    {
+        if (affectedRows > 0)
+            return MemberMutationResult.Success;
+
+        return await IsMemberAsync(grzybobranieId, grzybiarzId, cancellationToken)
+            ? MemberMutationResult.LastOrganizer
+            : MemberMutationResult.NotFound;
+    }
+
+    private void DetachTrackedMember(int grzybobranieId, int grzybiarzId)
+    {
+        var tracked = context.ChangeTracker.Entries<GrzybobranieMemberEntity>()
+            .FirstOrDefault(entry =>
+                entry.Entity.GrzybobranieId == grzybobranieId
+                && entry.Entity.GrzybiarzId == grzybiarzId);
+        if (tracked is not null)
+            tracked.State = EntityState.Detached;
     }
 }

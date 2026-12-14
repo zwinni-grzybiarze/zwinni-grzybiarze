@@ -124,4 +124,72 @@ public sealed class ChatServiceTests
         Assert.AreEqual(ChatRooms.Global, history[0].RoomId);
         Assert.AreEqual("hej", history[0].Body);
     }
+
+    [TestMethod]
+    public async Task GrzybobranieRoom_AdminWithoutMembership_CanSendAndReadHistory()
+    {
+        var created = await _events.AddAsync(new Grzybobranie
+        {
+            Nazwa = "Wyprawa",
+            Lokalizacja = "Las",
+            DataOd = DateTime.UtcNow,
+            DataDo = DateTime.UtcNow.AddHours(2),
+        });
+        var adminUser = await _users.AddAsync(new Grzybiarz
+        {
+            Email = "admin@example.com",
+            Imie = "Anna",
+            Nazwisko = "Admin",
+            EmailConfirmed = true,
+            Rola = RolaUzytkownika.Admin,
+        });
+        var admin = new UserContext(adminUser.Id, RolaUzytkownika.Admin);
+        var roomId = ChatRooms.ForGrzybobranie(created.Id);
+
+        var sent = await _service.SendAsync(roomId, "wiadomość admina", admin);
+        var history = await _service.GetHistoryAsync(roomId, admin);
+
+        Assert.AreEqual(roomId, sent.RoomId);
+        Assert.HasCount(1, history);
+        Assert.AreEqual("wiadomość admina", history[0].Body);
+    }
+
+    [TestMethod]
+    public async Task GrzybobranieRoom_NonMemberUser_ThrowsForbidden()
+    {
+        var created = await _events.AddAsync(new Grzybobranie
+        {
+            Nazwa = "Wyprawa",
+            Lokalizacja = "Las",
+            DataOd = DateTime.UtcNow,
+            DataDo = DateTime.UtcNow.AddHours(2),
+        });
+        var roomId = ChatRooms.ForGrzybobranie(created.Id);
+
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
+            _service.SendAsync(roomId, "hej", _caller));
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
+            _service.GetHistoryAsync(roomId, _caller));
+    }
+
+    [TestMethod]
+    public async Task GrzybobranieRoom_AdminUnknownOrMissingRoom_ThrowsForbidden()
+    {
+        var adminUser = await _users.AddAsync(new Grzybiarz
+        {
+            Email = "admin@example.com",
+            Imie = "Anna",
+            Nazwisko = "Admin",
+            EmailConfirmed = true,
+            Rola = RolaUzytkownika.Admin,
+        });
+        var admin = new UserContext(adminUser.Id, RolaUzytkownika.Admin);
+
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
+            _service.GetHistoryAsync("other-room", admin));
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
+            _service.GetHistoryAsync(ChatRooms.ForGrzybobranie(9999), admin));
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
+            _service.SendAsync(ChatRooms.ForGrzybobranie(9999), "hej", admin));
+    }
 }

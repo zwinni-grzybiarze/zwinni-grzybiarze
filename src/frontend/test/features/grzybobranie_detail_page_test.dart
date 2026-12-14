@@ -174,6 +174,45 @@ void main() {
       expect(find.byIcon(Icons.more_vert), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'archiving a foray task keeps grzybobranieId and hides archived tasks from Zadania tab',
+    (tester) async {
+      const organizer = Grzybiarz(
+        id: '7',
+        imie: 'Ada',
+        nazwisko: 'Las',
+        rola: 'Uzytkownik',
+      );
+      final adapter = _DetailAdapter();
+      final dio = Dio(BaseOptions(baseUrl: 'https://example.test'))
+        ..httpClientAdapter = adapter;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: _overrides(dio, organizer),
+          child: const MaterialApp(home: GrzybobranieDetailPage(id: '1')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Zadania'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Koszyk'), findsOneWidget);
+      expect(find.text('Stare zadanie'), findsNothing);
+
+      await tester.tap(find.byTooltip('Archiwizuj zadanie'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Archiwizuj'));
+      await tester.pumpAndSettle();
+
+      expect(adapter.lastTaskPutBody?['status'], 'Zarchiwizowane');
+      expect(adapter.lastTaskPutBody?['grzybobranieId'], 1);
+      expect(find.text('Koszyk'), findsNothing);
+      expect(find.text('Brak zadań'), findsOneWidget);
+    },
+  );
 }
 
 List<Override> _overrides(Dio dio, Grzybiarz user) => [
@@ -200,6 +239,27 @@ class _DetailAdapter implements HttpClientAdapter {
     'status': 'PLANOWANE',
   };
 
+  final List<Map<String, Object?>> _tasks = [
+    {
+      'zadanieId': 10,
+      'nazwa': 'Koszyk',
+      'grzybobranieId': 1,
+      'createdById': 7,
+      'assignedToId': 8,
+      'status': 'OTWARTE',
+    },
+    {
+      'zadanieId': 11,
+      'nazwa': 'Stare zadanie',
+      'grzybobranieId': 1,
+      'createdById': 7,
+      'assignedToId': 8,
+      'status': 'ZARCHIWIZOWANE',
+    },
+  ];
+
+  Map<String, Object?>? lastTaskPutBody;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -219,6 +279,25 @@ class _DetailAdapter implements HttpClientAdapter {
       };
       return ResponseBody.fromString(
         jsonEncode(_event),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+
+    if (options.method == 'PUT' && options.path == '/api/zadania/10') {
+      final body = Map<String, Object?>.from(options.data as Map);
+      lastTaskPutBody = body;
+      _tasks[0] = {
+        ..._tasks[0],
+        ...body,
+        'status': (body['status'] as String).toUpperCase() == 'ZARCHIWIZOWANE'
+            ? 'ZARCHIWIZOWANE'
+            : body['status'],
+      };
+      return ResponseBody.fromString(
+        jsonEncode(_tasks[0]),
         200,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -247,24 +326,8 @@ class _DetailAdapter implements HttpClientAdapter {
         {'grzybiarzId': 7, 'imie': 'Ada', 'nazwisko': 'Las'},
         {'grzybiarzId': 8, 'imie': 'Jan', 'nazwisko': 'Grzyb'},
       ],
-      '/api/zadania' => [
-        {
-          'zadanieId': 10,
-          'nazwa': 'Koszyk',
-          'grzybobranieId': 1,
-          'createdById': 7,
-          'assignedToId': 8,
-          'status': 'OTWARTE',
-        },
-      ],
-      '/api/zadania/10' => {
-        'zadanieId': 10,
-        'nazwa': 'Koszyk',
-        'grzybobranieId': 1,
-        'createdById': 7,
-        'assignedToId': 8,
-        'status': 'OTWARTE',
-      },
+      '/api/zadania' => _tasks,
+      '/api/zadania/10' => _tasks[0],
       _ => <Object>[],
     };
 

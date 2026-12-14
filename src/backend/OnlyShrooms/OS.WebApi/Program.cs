@@ -6,7 +6,9 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using OS.Interfaces.Events;
 using OS.Interfaces.Services;
+using OS.Model.Events;
 using OS.Repository.DependencyInjection;
 using OS.Services;
 using OS.Services.DependencyInjection;
@@ -27,10 +29,15 @@ builder.Services
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<ChatRoomConnectionManager>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ValidationFailedExceptionHandler>();
 builder.Services.AddScoped<CurrentUserResolver>();
 builder.Services.AddScoped<RequireCurrentUserFilter>();
+builder.Services.AddScoped<ChatRoomAccessRevocationHandler>();
+builder.Services.AddScoped<IDomainEventHandler<GrzybobranieMemberRemovedEvent>>(sp => sp.GetRequiredService<ChatRoomAccessRevocationHandler>());
+builder.Services.AddScoped<IDomainEventHandler<GrzybiarzDeletedEvent>>(sp => sp.GetRequiredService<ChatRoomAccessRevocationHandler>());
+builder.Services.AddScoped<IDomainEventHandler<GrzybiarzDemotedFromAdminEvent>>(sp => sp.GetRequiredService<ChatRoomAccessRevocationHandler>());
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("LocalFrontend", policy =>

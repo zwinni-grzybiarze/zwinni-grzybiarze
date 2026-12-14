@@ -59,7 +59,7 @@ internal sealed class ChatService(
         if (roomId == ChatRooms.Global)
             return;
         if (!ChatRooms.TryGetGrzybobranieId(roomId, out var eventId)
-            || !await grzybobranieRepository.IsMemberAsync(eventId, user.UserId, cancellationToken))
+            || await grzybobranieRepository.GetByIdAsync(eventId, user, cancellationToken) is null)
             throw new ForbiddenException("Nie masz dostępu do tego pokoju czatu.");
     }
 

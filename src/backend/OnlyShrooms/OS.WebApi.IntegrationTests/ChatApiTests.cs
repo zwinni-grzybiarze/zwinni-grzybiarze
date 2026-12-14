@@ -115,4 +115,42 @@ public sealed class ChatApiTests
             Assert.DoesNotContain(cursor.Id.ToString(), ids);
         }
     }
+
+    [TestMethod]
+    public async Task GetHistory_AdminWithoutMembership_ReturnsOk()
+    {
+        int eventId;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var events = scope.ServiceProvider.GetRequiredService<IGrzybobranieRepository>();
+            var created = await events.AddAsync(new Grzybobranie
+            {
+                Nazwa = "AdminChat",
+                Lokalizacja = "Las",
+                DataOd = DateTime.UtcNow,
+                DataDo = DateTime.UtcNow.AddHours(1),
+            });
+            eventId = created.Id;
+        }
+
+        var (adminClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        using var _ = adminClient;
+
+        var response = await adminClient.GetAsync($"/api/chat/rooms/{ChatRooms.ForGrzybobranie(eventId)}/messages");
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task GetHistory_AdminUnknownOrMissingRoom_ReturnsForbidden()
+    {
+        var (adminClient, _, _) = await _factory.CreateJwtClientAsync(rola: RolaUzytkownika.Admin);
+        using var _ = adminClient;
+
+        var unknownResponse = await adminClient.GetAsync("/api/chat/rooms/empty-room-xyz/messages");
+        var missingEventResponse = await adminClient.GetAsync("/api/chat/rooms/grzybobranie:999999/messages");
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, unknownResponse.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Forbidden, missingEventResponse.StatusCode);
+    }
 }

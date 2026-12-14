@@ -77,6 +77,32 @@ internal sealed class FakeGrzybobranieRepository : IGrzybobranieRepository
         return Task.FromResult(true);
     }
 
+    public Task<MemberMutationResult> UpdateMemberRoleIfNotLastOrganizerAsync(int grzybobranieId, int grzybiarzId, RolaWGrzybobraniu role, CancellationToken cancellationToken = default)
+    {
+        var member = _members.SingleOrDefault(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId);
+        if (member is null) return Task.FromResult(MemberMutationResult.NotFound);
+        if (role != RolaWGrzybobraniu.Organizator && IsLastOrganizer(grzybobranieId, member))
+            return Task.FromResult(MemberMutationResult.LastOrganizer);
+        member.Rola = role;
+        return Task.FromResult(MemberMutationResult.Success);
+    }
+
     public Task<bool> RemoveMemberAsync(int grzybobranieId, int grzybiarzId, CancellationToken cancellationToken = default)
         => Task.FromResult(_members.RemoveAll(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId) > 0);
+
+    public Task<MemberMutationResult> RemoveMemberIfNotLastOrganizerAsync(int grzybobranieId, int grzybiarzId, CancellationToken cancellationToken = default)
+    {
+        var member = _members.SingleOrDefault(m => m.GrzybobranieId == grzybobranieId && m.GrzybiarzId == grzybiarzId);
+        if (member is null) return Task.FromResult(MemberMutationResult.NotFound);
+        if (IsLastOrganizer(grzybobranieId, member))
+            return Task.FromResult(MemberMutationResult.LastOrganizer);
+        _members.Remove(member);
+        return Task.FromResult(MemberMutationResult.Success);
+    }
+
+    private bool IsLastOrganizer(int grzybobranieId, GrzybobranieMember member)
+        => member.Rola == RolaWGrzybobraniu.Organizator
+           && !_members.Any(other => other.GrzybobranieId == grzybobranieId
+                                     && other.GrzybiarzId != member.GrzybiarzId
+                                     && other.Rola == RolaWGrzybobraniu.Organizator);
 }

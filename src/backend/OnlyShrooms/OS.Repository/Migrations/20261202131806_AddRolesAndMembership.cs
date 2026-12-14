@@ -90,23 +90,21 @@ namespace OS.Repository.Migrations
                   AND z.CreatedById IS NOT NULL;
                 """);
 
-            // Forays with no task ownership data get a deterministic fallback organizer.
+
+            // Preserve access for historical task assignees who never created a task in the foray.
+            // Uses INSERT OR IGNORE so task creators keep their Organizator role when also assigned to a task.
             migrationBuilder.Sql(
                 """
                 INSERT OR IGNORE INTO GrzybobranieMembers
                     (GrzybobranieId, GrzybiarzId, Rola, JoinedAtUtc)
-                SELECT
-                    g.Id,
-                    (SELECT MIN(u.Id) FROM Grzybiarze u),
-                    'Organizator',
+                SELECT DISTINCT
+                    z.GrzybobranieId,
+                    z.AssignedToId,
+                    'Grzybiarz',
                     strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-                FROM Grzybobrania g
-                WHERE NOT EXISTS (
-                    SELECT 1
-                    FROM GrzybobranieMembers m
-                    WHERE m.GrzybobranieId = g.Id
-                )
-                  AND EXISTS (SELECT 1 FROM Grzybiarze u);
+                FROM Zadania z
+                WHERE z.GrzybobranieId IS NOT NULL
+                  AND z.AssignedToId IS NOT NULL;
                 """);
 
         }

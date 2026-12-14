@@ -443,7 +443,7 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
           size: 100,
           assignedToMe: false,
           createdByMe: false,
-          statuses: Set.of(ZadanieStatus.values),
+          statuses: const {ZadanieStatus.otwarte, ZadanieStatus.zamkniete},
         );
         result.addAll(response.content);
         if (!response.hasNext) break;
@@ -452,7 +452,11 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
       if (!mounted) return;
       setState(() {
         _zadania = result
-            .where((zadanie) => zadanie.grzybobranieId == widget.grzybobranieId)
+            .where(
+              (zadanie) =>
+                  zadanie.grzybobranieId == widget.grzybobranieId &&
+                  zadanie.status != ZadanieStatus.zarchiwizowane,
+            )
             .toList();
         _loading = false;
       });
