@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using OS.Model;
 
 namespace OS.Services.Tests;
@@ -29,7 +30,8 @@ public sealed class ZadanieServiceTests
             _repository,
             _grzybobranieRepository,
             _grzybiarzRepository,
-            _assignmentNotifier);
+            _assignmentNotifier,
+            NullLogger<ZadanieService>.Instance);
     }
 
     private Zadanie Valid() => new()
@@ -138,6 +140,52 @@ public sealed class ZadanieServiceTests
         await _service.CreateAsync(Valid());
 
         Assert.AreEqual(0, _assignmentNotifier.Notifications.Count);
+    }
+
+    [TestMethod]
+    public async Task CreateAsync_NotifierFailure_StillReturnsPersistedTask()
+    {
+        var grzybiarz = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "notify-fail@example.com",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        });
+        var input = Valid();
+        input.AssignedToId = grzybiarz.Id;
+        _assignmentNotifier.ThrowOnNotify = new InvalidOperationException("hub down");
+
+        var created = await _service.CreateAsync(input);
+
+        Assert.AreEqual(grzybiarz.Id, created.AssignedToId);
+        Assert.IsNotNull(_repository.LastAdded);
+        Assert.AreEqual(created.Id, _repository.LastAdded.Id);
+        Assert.AreEqual(0, _assignmentNotifier.Notifications.Count);
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_NotifierFailure_StillReturnsPersistedTask()
+    {
+        var created = await _service.CreateAsync(Valid());
+        var grzybiarz = await _grzybiarzRepository.AddAsync(new Grzybiarz
+        {
+            Email = "notify-fail-update@example.com",
+            Imie = "Ada",
+            Nazwisko = "Las",
+        });
+        var changes = Valid();
+        changes.AssignedToId = grzybiarz.Id;
+        _assignmentNotifier.ThrowOnNotify = new InvalidOperationException("hub down");
+
+        var updated = await _service.UpdateAsync(
+            created.Id,
+            changes,
+            authorizedCreatedById: _creatorId);
+
+        Assert.IsNotNull(updated);
+        Assert.AreEqual(grzybiarz.Id, updated.AssignedToId);
+        Assert.IsNotNull(_repository.LastUpdated);
+        Assert.AreEqual(updated.Id, _repository.LastUpdated.Id);
     }
 
     [TestMethod]

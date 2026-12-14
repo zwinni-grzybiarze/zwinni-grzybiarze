@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:onlyshrooms/core/api_client.dart';
 import 'package:onlyshrooms/core/config.dart';
 import 'package:signalr_netcore/signalr_client.dart';
 
@@ -34,7 +35,7 @@ class SignalRZadanieHubClient implements ZadanieHubClient {
   final String _hubUrl;
   final _controller = StreamController<TaskAssignedEvent>.broadcast();
   HubConnection? _connection;
-  String? _joinedUserId;
+  bool _joined = false;
 
   @override
   Stream<TaskAssignedEvent> get assignments => _controller.stream;
@@ -44,25 +45,30 @@ class SignalRZadanieHubClient implements ZadanieHubClient {
     await disconnect();
 
     final connection = HubConnectionBuilder()
-        .withUrl(_hubUrl)
+        .withUrl(
+          _hubUrl,
+          options: HttpConnectionOptions(
+            accessTokenFactory: () async => await readStoredJwt() ?? '',
+          ),
+        )
         .withAutomaticReconnect()
         .build();
 
     connection.on('TaskAssigned', _onTaskAssigned);
     connection.onreconnected(({connectionId}) async {
-      final joined = _joinedUserId;
-      if (joined == null) return;
+      if (!_joined) return;
       try {
-        await connection.invoke('JoinUser', args: <Object>[joined]);
+        // Group membership is derived from JWT claims on the server.
+        await connection.invoke('JoinUser');
       } catch (_) {
         // Reconnect will retry; list can still be refreshed manually.
       }
     });
 
     await connection.start();
-    await connection.invoke('JoinUser', args: <Object>[userId]);
+    await connection.invoke('JoinUser');
     _connection = connection;
-    _joinedUserId = userId;
+    _joined = true;
   }
 
   void _onTaskAssigned(List<Object?>? args) {
@@ -90,7 +96,7 @@ class SignalRZadanieHubClient implements ZadanieHubClient {
   Future<void> disconnect() async {
     final connection = _connection;
     _connection = null;
-    _joinedUserId = null;
+    _joined = false;
     if (connection == null) return;
     connection.off('TaskAssigned');
     try {

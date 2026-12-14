@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using OS.Interfaces.Repositories;
 using OS.Interfaces.Services;
 using OS.Model;
@@ -8,7 +9,8 @@ internal sealed class ZadanieService(
     IZadanieRepository repository,
     IGrzybobranieRepository grzybobranieRepository,
     IGrzybiarzRepository grzybiarzRepository,
-    IZadanieAssignmentNotifier assignmentNotifier) : IZadanieService
+    IZadanieAssignmentNotifier assignmentNotifier,
+    ILogger<ZadanieService> logger) : IZadanieService
 {
     public Task<IReadOnlyList<Zadanie>> GetAllAsync(CancellationToken cancellationToken = default)
         => repository.GetAllAsync(cancellationToken);
@@ -97,7 +99,19 @@ internal sealed class ZadanieService(
             return;
         }
 
-        await assignmentNotifier.NotifyAssignedAsync(zadanie.Id, assigneeId, cancellationToken);
+        try
+        {
+            await assignmentNotifier.NotifyAssignedAsync(zadanie.Id, assigneeId, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // Persistence already succeeded — push is best-effort (clients also refresh on tab focus).
+            logger.LogWarning(
+                ex,
+                "Failed to push TaskAssigned for zadanie {ZadanieId} to user {AssignedToId}.",
+                zadanie.Id,
+                assigneeId);
+        }
     }
 
     private async Task ValidateGrzybobranieAsync(int? grzybobranieId, CancellationToken cancellationToken)

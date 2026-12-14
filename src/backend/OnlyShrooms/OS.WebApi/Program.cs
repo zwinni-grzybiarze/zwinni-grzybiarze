@@ -168,6 +168,22 @@ builder.Services
             ValidAudience = authOptions.Audience,
             IssuerSigningKey = authOptions.CreateSigningKey()
         };
+        // WebSockets / SSE cannot set Authorization; SignalR sends the JWT as access_token.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken)
+                    && path.StartsWithSegments("/hubs/notifications"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
     });
 
 var app = builder.Build();
@@ -213,7 +229,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat");
-app.MapHub<NotificationsHub>("/hubs/notifications");
+app.MapHub<NotificationsHub>("/hubs/notifications").RequireAuthorization();
 app.MapFallbackToFile("index.html", staticOpts);
 
 app.Run();
