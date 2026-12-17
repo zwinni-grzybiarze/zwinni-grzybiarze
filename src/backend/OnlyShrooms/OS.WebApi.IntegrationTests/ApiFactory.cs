@@ -1,15 +1,19 @@
 using System.Collections.Concurrent;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OS.Interfaces.Repositories;
 using OS.Interfaces.Services;
+using OS.Model;
 
 namespace OS.WebApi.IntegrationTests;
 
@@ -46,13 +50,45 @@ public class ApiFactory : WebApplicationFactory<Program>
     public AuthenticatedApiFactory CreateAuthenticatedFactory(string? email = null)
         => new(email);
 
+    public async Task<(Grzybiarz User, string Token)> CreateConfirmedUserAsync(
+        string? email = null,
+        string imie = "Jan",
+        string nazwisko = "Grzybiarz",
+        RolaUzytkownika rola = RolaUzytkownika.Uzytkownik)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<IGrzybiarzRepository>();
+        var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
+        var user = await users.AddAsync(new Grzybiarz
+        {
+            Email = Grzybiarz.NormalizeEmail(email ?? $"user-{Guid.NewGuid():N}@example.com"),
+            Imie = imie,
+            Nazwisko = nazwisko,
+            EmailConfirmed = true,
+            Rola = rola,
+        });
+        return (user, auth.CreateJwt(user));
+    }
+
+    public async Task<(HttpClient Client, Grzybiarz User, string Token)> CreateJwtClientAsync(
+        string? email = null,
+        string imie = "Jan",
+        string nazwisko = "Grzybiarz",
+        RolaUzytkownika rola = RolaUzytkownika.Uzytkownik)
+    {
+        var (user, token) = await CreateConfirmedUserAsync(email, imie, nazwisko, rola);
+        var client = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return (client, user, token);
+    }
+
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
 
         if (disposing)
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
             foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })
             {
                 var path = _databasePath + suffix;
@@ -107,7 +143,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 
             if (disposing)
             {
-                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 foreach (var suffix in new[] { string.Empty, "-wal", "-shm" })
                 {
                     var path = _databasePath + suffix;
@@ -123,14 +159,18 @@ public class ApiFactory : WebApplicationFactory<Program>
             IOptionsMonitor<AuthenticationSchemeOptions> options,
             ILoggerFactory logger,
             UrlEncoder encoder,
-            TestAuthSettings settings)
+            TestAuthSettings settings,
+            IGrzybiarzRepository grzybiarzRepository)
             : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
         {
-            protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+            protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
             {
+                var user = settings.Email is null
+                    ? null
+                    : await grzybiarzRepository.GetByEmailAsync(settings.Email, Context.RequestAborted);
                 var claims = new List<Claim>
                 {
-                    new(ClaimTypes.NameIdentifier, "integration-test-user"),
+                    new(ClaimTypes.NameIdentifier, user?.Id.ToString() ?? "integration-test-user"),
                     new(ClaimTypes.Name, "integration-test-user"),
                 };
 
@@ -141,7 +181,7 @@ public class ApiFactory : WebApplicationFactory<Program>
                 var principal = new ClaimsPrincipal(identity);
                 var ticket = new AuthenticationTicket(principal, Scheme.Name);
 
-                return Task.FromResult(AuthenticateResult.Success(ticket));
+                return AuthenticateResult.Success(ticket);
             }
         }
     }

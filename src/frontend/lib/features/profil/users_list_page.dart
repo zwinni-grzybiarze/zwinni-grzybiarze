@@ -5,9 +5,12 @@ import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
+import 'package:onlyshrooms/features/auth/auth_controller.dart';
+import 'package:onlyshrooms/features/profil/delete_user_action.dart';
 
-final _usersProvider = FutureProvider.autoDispose<List<Grzybiarz>>((ref) {
-  return ref.watch(grzybiarzRepositoryProvider).list();
+final usersListProvider = FutureProvider.autoDispose<List<Grzybiarz>>((ref) {
+  final repository = ref.watch(grzybiarzRepositoryProvider);
+  return repository.list();
 });
 
 class UsersListPage extends ConsumerWidget {
@@ -15,7 +18,9 @@ class UsersListPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(_usersProvider);
+    final async = ref.watch(usersListProvider);
+    final me = ref.watch(authControllerProvider).user;
+    final isAdmin = me?.isAdmin == true;
     final cream = OnlyShroomsTheme.cream;
 
     return Scaffold(
@@ -58,18 +63,35 @@ class UsersListPage extends ConsumerWidget {
             separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
               final user = users[index];
+              final canDelete = isAdmin && user.id != me?.id;
               return Material(
                 color: Colors.white.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
                 child: ListTile(
-                  title: Text(
-                    user.displayName,
-                    style: TextStyle(color: cream),
-                  ),
-                  trailing: Icon(
-                    Icons.chevron_right,
-                    color: cream.withValues(alpha: 0.7),
-                  ),
+                  title: Text(user.displayName, style: TextStyle(color: cream)),
+                  trailing: canDelete
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Usuń użytkownika',
+                              icon: Icon(
+                                Icons.delete_outline,
+                                color: cream.withValues(alpha: 0.85),
+                              ),
+                              onPressed: () =>
+                                  confirmAndDeleteUser(context, ref, user),
+                            ),
+                            Icon(
+                              Icons.chevron_right,
+                              color: cream.withValues(alpha: 0.7),
+                            ),
+                          ],
+                        )
+                      : Icon(
+                          Icons.chevron_right,
+                          color: cream.withValues(alpha: 0.7),
+                        ),
                   onTap: () => context.push('/uzytkownicy/${user.id}'),
                 ),
               );

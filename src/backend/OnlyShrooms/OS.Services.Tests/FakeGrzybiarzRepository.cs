@@ -17,6 +17,12 @@ internal sealed class FakeGrzybiarzRepository : IGrzybiarzRepository
         CancellationToken cancellationToken = default)
         => Task.FromResult(_items.SingleOrDefault(user => user.Id == id));
 
+    public Task<Grzybiarz?> GetByIdAnyStatusAsync(int id, CancellationToken cancellationToken = default)
+        => Task.FromResult(_items.SingleOrDefault(user => user.Id == id));
+
+    public Task<Grzybiarz?> GetByPendingEmailAsync(string email, CancellationToken cancellationToken = default)
+        => Task.FromResult(_items.SingleOrDefault(user => user.PendingEmail == email));
+
     public Task<Grzybiarz?> GetByEmailAsync(
         string email,
         CancellationToken cancellationToken = default)
@@ -82,12 +88,32 @@ internal sealed class FakeGrzybiarzRepository : IGrzybiarzRepository
         return Task.FromResult(grzybiarz);
     }
 
-    public Task DeleteAsync(
+    public Task<(UpdateGrzybiarzRoleResult Result, Grzybiarz? User)> UpdateRoleIfNotLastAdminAsync(
+        int id,
+        RolaUzytkownika role,
+        CancellationToken cancellationToken = default)
+    {
+        var user = _items.SingleOrDefault(item => item.Id == id);
+        if (user is null)
+            return Task.FromResult<(UpdateGrzybiarzRoleResult, Grzybiarz?)>((UpdateGrzybiarzRoleResult.NotFound, null));
+
+        if (role != RolaUzytkownika.Admin
+            && user.Rola == RolaUzytkownika.Admin
+            && !_items.Any(other => other.Id != id && other.EmailConfirmed && other.Rola == RolaUzytkownika.Admin))
+            return Task.FromResult<(UpdateGrzybiarzRoleResult, Grzybiarz?)>((UpdateGrzybiarzRoleResult.LastAdmin, null));
+
+        user.UpdateRole(role);
+        return Task.FromResult<(UpdateGrzybiarzRoleResult, Grzybiarz?)>((UpdateGrzybiarzRoleResult.Updated, user));
+    }
+
+    public Task<DeleteGrzybiarzResult> DeleteAsync(
         int id,
         CancellationToken cancellationToken = default)
     {
-        _items.RemoveAll(user => user.Id == id);
-        return Task.CompletedTask;
+        var removed = _items.RemoveAll(user => user.Id == id);
+        return Task.FromResult(removed > 0
+            ? DeleteGrzybiarzResult.Deleted
+            : DeleteGrzybiarzResult.NotFound);
     }
 
     public Task DeleteIfUnconfirmedTokenAsync(

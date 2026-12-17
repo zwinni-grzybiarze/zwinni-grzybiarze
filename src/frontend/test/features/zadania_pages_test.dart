@@ -157,7 +157,7 @@ class _TestAuthRepository implements AuthRepository {
   Future<void> signInWithGoogle({bool register = false}) async {}
 
   @override
-  Future<void> completeGoogleLogin(String token, {String? email}) async {}
+  Future<void> completeGoogleLogin(String token) async {}
 
   @override
   Future<void> registerWithEmail({
@@ -184,6 +184,13 @@ class _TestAuthRepository implements AuthRepository {
     required String token,
     required String newPassword,
   }) async {}
+
+  @override
+  Future<Grzybiarz> updateProfile({
+    required String imie,
+    required String nazwisko,
+    String? email,
+  }) async => _user;
 
   @override
   Future<void> signOut() async {}

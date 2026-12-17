@@ -41,8 +41,9 @@ class GoogleAuthRepository implements AuthRepository {
     if (token == null || token.isEmpty) return;
 
     try {
-      final response =
-          await _dio.get<Map<String, dynamic>>('/api/grzybiarze/me');
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/grzybiarze/me',
+      );
       final data = response.data;
       if (data == null) return;
       _user = Grzybiarz.fromJson(data);
@@ -60,10 +61,7 @@ class GoogleAuthRepository implements AuthRepository {
     final base = AppConfig.apiBase;
     final uri = Uri.parse('$base/api/auth/google/login');
 
-    if (!await launchUrl(
-      uri,
-      webOnlyWindowName: '_self',
-    )) {
+    if (!await launchUrl(uri, webOnlyWindowName: '_self')) {
       throw StateError('Could not launch $uri');
     }
     // redirects back to /#/auth/callback?code=<code>.
@@ -80,7 +78,9 @@ class GoogleAuthRepository implements AuthRepository {
         data: {'code': code},
       );
     } on DioException catch (e) {
-      throw StateError(_dioMessage(e, 'Logowanie przez Google nie powiodło się.'));
+      throw StateError(
+        _dioMessage(e, 'Logowanie przez Google nie powiodło się.'),
+      );
     }
     final token = exchange.data?['token'] as String?;
     if (token == null || token.isEmpty) {
@@ -134,10 +134,7 @@ class GoogleAuthRepository implements AuthRepository {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/auth/login',
-        data: {
-          'email': email,
-          'password': password,
-        },
+        data: {'email': email, 'password': password},
       );
       final data = response.data;
       final token = data?['token'] as String?;
@@ -170,13 +167,35 @@ class GoogleAuthRepository implements AuthRepository {
     try {
       await _dio.post<Map<String, dynamic>>(
         '/api/auth/reset-password',
-        data: {
-          'token': token,
-          'newPassword': newPassword,
-        },
+        data: {'token': token, 'newPassword': newPassword},
       );
     } on DioException catch (e) {
       throw StateError(_dioMessage(e, 'Reset hasła nie powiódł się.'));
+    }
+  }
+
+  @override
+  Future<Grzybiarz> updateProfile({
+    required String imie,
+    required String nazwisko,
+    String? email,
+  }) async {
+    try {
+      final response = await _dio.put<Map<String, dynamic>>(
+        '/api/grzybiarze/me',
+        data: {
+          'imie': imie,
+          'nazwisko': nazwisko,
+          if (email != null) 'email': email,
+        },
+      );
+      final data = response.data;
+      if (data == null) throw StateError('Brak profilu w odpowiedzi serwera.');
+      _user = Grzybiarz.fromJson(data);
+      _controller.add(_user);
+      return _user!;
+    } on DioException catch (e) {
+      throw StateError(_dioMessage(e, 'Nie udało się zaktualizować profilu.'));
     }
   }
 
@@ -195,8 +214,9 @@ class GoogleAuthRepository implements AuthRepository {
     // Resolve the real user before notifying signed-in state. Emitting a
     // placeholder "pending" id first made chat connect with the wrong senderId.
     try {
-      final response =
-          await _dio.get<Map<String, dynamic>>('/api/grzybiarze/me');
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/grzybiarze/me',
+      );
       final data = response.data;
       if (data != null) {
         _user = Grzybiarz.fromJson(data);
@@ -233,9 +253,16 @@ class GoogleAuthRepository implements AuthRepository {
         'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname';
     const emailClaim =
         'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress';
+    const roleClaim =
+        'http://schemas.microsoft.com/ws/2005/05/identity/claims/role';
 
     final id = (payload[nameId] ?? payload['sub'])?.toString();
     if (id == null || id.isEmpty) return null;
+
+    final rawRole = payload[roleClaim] ?? payload['role'];
+    final rola = rawRole is String && rawRole.isNotEmpty
+        ? rawRole
+        : 'Uzytkownik';
 
     return Grzybiarz(
       id: id,
@@ -243,6 +270,7 @@ class GoogleAuthRepository implements AuthRepository {
       nazwisko: (payload[surname] ?? '').toString(),
       email: (payload[emailClaim] ?? payload['email'] ?? fallbackEmail)
           ?.toString(),
+      rola: rola,
     );
   }
 
@@ -256,8 +284,8 @@ class GoogleAuthRepository implements AuthRepository {
       return decoded is Map<String, dynamic>
           ? decoded
           : decoded is Map
-              ? Map<String, dynamic>.from(decoded)
-              : null;
+          ? Map<String, dynamic>.from(decoded)
+          : null;
     } catch (_) {
       return null;
     }

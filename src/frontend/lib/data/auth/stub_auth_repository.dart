@@ -61,6 +61,7 @@ class StubAuthRepository implements AuthRepository {
       imie: register ? 'Nowy' : 'Demo',
       nazwisko: 'Grzybiarz-$suffix',
       email: 'demo-$suffix@onlyshrooms.app',
+      isGoogleAccount: true,
     );
 
     await _saveSession(user, token: 'stub-google-token-${user.id}');
@@ -115,6 +116,28 @@ class StubAuthRepository implements AuthRepository {
     required String newPassword,
   }) async {
     throw UnsupportedError('Stub does not support password reset');
+  }
+
+  @override
+  Future<Grzybiarz> updateProfile({
+    required String imie,
+    required String nazwisko,
+    String? email,
+  }) async {
+    final user = _user;
+    if (user == null) throw StateError('Użytkownik nie jest zalogowany.');
+    _user = Grzybiarz(
+      id: user.id,
+      imie: imie,
+      nazwisko: nazwisko,
+      email: email ?? user.email,
+      pendingEmail: user.pendingEmail,
+      rola: user.rola,
+      isGoogleAccount: user.isGoogleAccount,
+      fields: user.fields,
+    );
+    _controller.add(_user);
+    return _user!;
   }
 
   Future<void> _saveSession(Grzybiarz user, {required String token}) async {

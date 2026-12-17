@@ -6,13 +6,19 @@ namespace OS.Services.Tests;
 public sealed class ChatServiceTests
 {
     private FakeChatMessageRepository _repository = null!;
+    private FakeGrzybobranieRepository _events = null!;
+    private FakeGrzybiarzRepository _users = null!;
     private ChatService _service = null!;
+    private readonly UserContext _caller = new(1, RolaUzytkownika.Uzytkownik);
 
     [TestInitialize]
     public void Initialize()
     {
         _repository = new FakeChatMessageRepository();
-        _service = new ChatService(_repository);
+        _events = new FakeGrzybobranieRepository();
+        _users = new FakeGrzybiarzRepository();
+        _users.AddAsync(new Grzybiarz { Id = 1, Email = "chat@example.com", Imie = "Jan", Nazwisko = "Kowalski", EmailConfirmed = true }).GetAwaiter().GetResult();
+        _service = new ChatService(_repository, _events, _users);
     }
 
     [TestMethod]
@@ -20,12 +26,11 @@ public sealed class ChatServiceTests
     {
         var message = await _service.SendAsync(
             "  global  ",
-            "  user-1  ",
-            "  Jan Kowalski  ",
-            "  cześć  ");
+            "  cześć  ",
+            _caller);
 
         Assert.AreEqual(ChatRooms.Global, message.RoomId);
-        Assert.AreEqual("user-1", message.SenderId);
+        Assert.AreEqual("1", message.SenderId);
         Assert.AreEqual("Jan Kowalski", message.SenderName);
         Assert.AreEqual("cześć", message.Body);
         Assert.AreNotEqual(Guid.Empty, message.Id);
@@ -36,7 +41,7 @@ public sealed class ChatServiceTests
     public async Task SendAsync_EmptyBody_Throws()
     {
         await Assert.ThrowsExactlyAsync<ValidationFailedException>(() =>
-            _service.SendAsync(ChatRooms.Global, "u1", "Jan", "   "));
+            _service.SendAsync(ChatRooms.Global, "   ", _caller));
     }
 
     [TestMethod]
@@ -44,7 +49,7 @@ public sealed class ChatServiceTests
     {
         var tooLong = new string('x', ChatRooms.MaxRoomIdLength + 1);
         await Assert.ThrowsExactlyAsync<ValidationFailedException>(() =>
-            _service.SendAsync(tooLong, "u1", "Jan", "hej"));
+            _service.SendAsync(tooLong, "hej", _caller));
     }
 
     [TestMethod]
@@ -100,7 +105,7 @@ public sealed class ChatServiceTests
             SentAt = t3,
         });
 
-        var history = await _service.GetHistoryAsync(ChatRooms.Global, limit: 2);
+        var history = await _service.GetHistoryAsync(ChatRooms.Global, _caller, limit: 2);
 
         Assert.HasCount(2, history);
         Assert.AreEqual("two", history[0].Body);
@@ -111,12 +116,80 @@ public sealed class ChatServiceTests
     [TestMethod]
     public async Task GetHistoryAsync_WhitespaceRoomId_MatchesTrimmedPersistedRoom()
     {
-        await _service.SendAsync("  global  ", "u1", "Ala", "hej");
+        await _service.SendAsync("  global  ", "hej", _caller);
 
-        var history = await _service.GetHistoryAsync(" global", limit: 10);
+        var history = await _service.GetHistoryAsync(" global", _caller, limit: 10);
 
         Assert.HasCount(1, history);
         Assert.AreEqual(ChatRooms.Global, history[0].RoomId);
         Assert.AreEqual("hej", history[0].Body);
+    }
+
+    [TestMethod]
+    public async Task GrzybobranieRoom_AdminWithoutMembership_CanSendAndReadHistory()
+    {
+        var created = await _events.AddAsync(new Grzybobranie
+        {
+            Nazwa = "Wyprawa",
+            Lokalizacja = "Las",
+            DataOd = DateTime.UtcNow,
+            DataDo = DateTime.UtcNow.AddHours(2),
+        });
+        var adminUser = await _users.AddAsync(new Grzybiarz
+        {
+            Email = "admin@example.com",
+            Imie = "Anna",
+            Nazwisko = "Admin",
+            EmailConfirmed = true,
+            Rola = RolaUzytkownika.Admin,
+        });
+        var admin = new UserContext(adminUser.Id, RolaUzytkownika.Admin);
+        var roomId = ChatRooms.ForGrzybobranie(created.Id);
+
+        var sent = await _service.SendAsync(roomId, "wiadomość admina", admin);
+        var history = await _service.GetHistoryAsync(roomId, admin);
+
+        Assert.AreEqual(roomId, sent.RoomId);
+        Assert.HasCount(1, history);
+        Assert.AreEqual("wiadomość admina", history[0].Body);
+    }
+
+    [TestMethod]
+    public async Task GrzybobranieRoom_NonMemberUser_ThrowsForbidden()
+    {
+        var created = await _events.AddAsync(new Grzybobranie
+        {
+            Nazwa = "Wyprawa",
+            Lokalizacja = "Las",
+            DataOd = DateTime.UtcNow,
+            DataDo = DateTime.UtcNow.AddHours(2),
+        });
+        var roomId = ChatRooms.ForGrzybobranie(created.Id);
+
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
+            _service.SendAsync(roomId, "hej", _caller));
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
+            _service.GetHistoryAsync(roomId, _caller));
+    }
+
+    [TestMethod]
+    public async Task GrzybobranieRoom_AdminUnknownOrMissingRoom_ThrowsForbidden()
+    {
+        var adminUser = await _users.AddAsync(new Grzybiarz
+        {
+            Email = "admin@example.com",
+            Imie = "Anna",
+            Nazwisko = "Admin",
+            EmailConfirmed = true,
+            Rola = RolaUzytkownika.Admin,
+        });
+        var admin = new UserContext(adminUser.Id, RolaUzytkownika.Admin);
+
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
+            _service.GetHistoryAsync("other-room", admin));
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
+            _service.GetHistoryAsync(ChatRooms.ForGrzybobranie(9999), admin));
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
+            _service.SendAsync(ChatRooms.ForGrzybobranie(9999), "hej", admin));
     }
 }

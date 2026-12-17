@@ -225,10 +225,37 @@ class MockGrzybobranieRepository implements GrzybobranieRepository {
   }
 
   @override
-  Future<void> addCzlonnek(String grzybobranieId, Grzybiarz member) async {
+  Future<void> addCzlonnek(String grzybobranieId, Grzybiarz member, {required String rola}) async {
     final g = _require(grzybobranieId);
     if (g.czlonkowie.any((c) => c.id == member.id)) return;
-    await update(g.copyWith(czlonkowie: [...g.czlonkowie, member]));
+    final withRole = Grzybiarz(
+      id: member.id,
+      imie: member.imie,
+      nazwisko: member.nazwisko,
+      email: member.email,
+      rola: rola,
+      isGoogleAccount: member.isGoogleAccount,
+      fields: member.fields,
+    );
+    await update(g.copyWith(czlonkowie: [...g.czlonkowie, withRole]));
+  }
+
+  @override
+  Future<void> updateCzlonnekRole(String grzybobranieId, String grzybiarzId, {required String rola}) async {
+    final g = _require(grzybobranieId);
+    final members = g.czlonkowie.map((member) {
+      if (member.id != grzybiarzId) return member;
+      return Grzybiarz(
+        id: member.id,
+        imie: member.imie,
+        nazwisko: member.nazwisko,
+        email: member.email,
+        rola: rola,
+        isGoogleAccount: member.isGoogleAccount,
+        fields: member.fields,
+      );
+    }).toList();
+    await update(g.copyWith(czlonkowie: members));
   }
 
   @override

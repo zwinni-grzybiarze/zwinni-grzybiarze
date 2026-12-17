@@ -80,6 +80,10 @@ class GrzybobraniaController extends ChangeNotifier {
     notifyListeners();
     try {
       selected = await _repo.getById(id);
+      if (selected != null) {
+        final members = await _repo.listCzlonkowie(id);
+        selected = selected!.copyWith(czlonkowie: members);
+      }
     } catch (e) {
       error = e.toString();
       selected = null;
@@ -90,10 +94,22 @@ class GrzybobraniaController extends ChangeNotifier {
   }
 
   Future<Grzybobranie> save(Grzybobranie item, {required bool isNew}) async {
+    final previousMembers = !isNew && selected?.id == item.id
+        ? selected!.czlonkowie
+        : const <Grzybiarz>[];
     final saved = isNew ? await _repo.create(item) : await _repo.update(item);
-    selected = saved;
+    List<Grzybiarz> members;
+    try {
+      members = await _repo.listCzlonkowie(saved.id);
+    } catch (_) {
+      members = previousMembers;
+    }
+    final hydrated = saved.copyWith(
+      czlonkowie: members.isNotEmpty ? members : previousMembers,
+    );
+    selected = hydrated;
     await loadList();
-    return saved;
+    return hydrated;
   }
 
   Future<void> remove(String id) async {
@@ -135,8 +151,13 @@ class GrzybobraniaController extends ChangeNotifier {
     await loadDetail(grzybobranieId);
   }
 
-  Future<void> addMember(String grzybobranieId, Grzybiarz member) async {
-    await _repo.addCzlonnek(grzybobranieId, member);
+  Future<void> addMember(String grzybobranieId, Grzybiarz member, {required String rola}) async {
+    await _repo.addCzlonnek(grzybobranieId, member, rola: rola);
+    await loadDetail(grzybobranieId);
+  }
+
+  Future<void> updateMemberRole(String grzybobranieId, String userId, {required String rola}) async {
+    await _repo.updateCzlonnekRole(grzybobranieId, userId, rola: rola);
     await loadDetail(grzybobranieId);
   }
 

@@ -19,9 +19,7 @@ void main() {
     final filtered = await repo.list(nazwa: 'borowiki', page: 0, size: 10);
     expect(filtered.content, isNotEmpty);
     expect(
-      filtered.content.every(
-        (g) => g.nazwa.toLowerCase().contains('borowiki'),
-      ),
+      filtered.content.every((g) => g.nazwa.toLowerCase().contains('borowiki')),
       isTrue,
     );
   });
@@ -30,10 +28,7 @@ void main() {
     final item = await repo.getById('1');
     expect(item, isNotNull);
     await repo.update(
-      item!.copyWithField(
-        'status',
-        GrzybobranieStatus.zarchiwizowane.apiValue,
-      ),
+      item!.copyWithField('status', GrzybobranieStatus.zarchiwizowane.apiValue),
     );
 
     final hidden = await repo.list(page: 0, size: 20);
@@ -42,7 +37,10 @@ void main() {
     final shown = await repo.list(
       page: 0,
       size: 20,
-      statuses: {...GrzybobranieStatus.defaultListFilters, GrzybobranieStatus.zarchiwizowane},
+      statuses: {
+        ...GrzybobranieStatus.defaultListFilters,
+        GrzybobranieStatus.zarchiwizowane,
+      },
     );
     expect(shown.content.any((g) => g.id == '1'), isTrue);
 
@@ -52,7 +50,9 @@ void main() {
       statuses: {GrzybobranieStatus.planowane},
     );
     expect(
-      onlyPlanowane.content.every((g) => g.status == GrzybobranieStatus.planowane),
+      onlyPlanowane.content.every(
+        (g) => g.status == GrzybobranieStatus.planowane,
+      ),
       isTrue,
     );
   });
@@ -74,9 +74,7 @@ void main() {
     expect(created.id, isNot('tmp'));
     expect(created.nazwa, 'Nowe');
 
-    final updated = await repo.update(
-      created.copyWith(nazwa: 'Zmienione'),
-    );
+    final updated = await repo.update(created.copyWith(nazwa: 'Zmienione'));
     expect(updated.nazwa, 'Zmienione');
     expect((await repo.getById(created.id))?.nazwa, 'Zmienione');
   });
@@ -96,9 +94,7 @@ void main() {
     expect(task.id, isNot('new'));
     expect(task.nazwa, 'Test task');
 
-    final renamed = await repo.updateZadanie(
-      task.copyWith(nazwa: 'Renamed'),
-    );
+    final renamed = await repo.updateZadanie(task.copyWith(nazwa: 'Renamed'));
     expect(renamed.nazwa, 'Renamed');
 
     final member = Grzybiarz(
@@ -107,7 +103,7 @@ void main() {
       nazwisko: 'Test',
       email: 'e@t.pl',
     );
-    await repo.addCzlonnek(parentId, member);
+    await repo.addCzlonnek(parentId, member, rola: 'Grzybiarz');
     var members = await repo.listCzlonkowie(parentId);
     expect(members.any((m) => m.id == 'u-test'), isTrue);
 

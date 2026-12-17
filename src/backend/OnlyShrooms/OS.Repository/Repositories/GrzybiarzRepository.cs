@@ -1,8 +1,12 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using OS.Entities;
 using OS.Interfaces.Repositories;
 using OS.Model;
 using OS.Repository.Mapping;
+using EntityEventRole = OS.Entities.RolaWGrzybobraniu;
+using EntityUserRole = OS.Entities.RolaUzytkownika;
+using ModelUserRole = OS.Model.RolaUzytkownika;
 
 namespace OS.Repository.Repositories;
 
@@ -69,6 +73,7 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
             await context.SaveChangesAsync(cancellationToken);
             return (GrzybiarzMapper.ToModel(existing), Created: false, AlreadyConfirmed: false);
         }
+
         var entity = GrzybiarzMapper.ToNewEntity(candidate);
         context.Grzybiarze.Add(entity);
         try
@@ -99,8 +104,8 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
         CancellationToken cancellationToken = default)
     {
         var entity = await context.Grzybiarze
-            .SingleOrDefaultAsync(user => user.Id == grzybiarz.Id, cancellationToken)
-            ?? throw new InvalidOperationException($"Grzybiarz {grzybiarz.Id} not found.");
+                         .SingleOrDefaultAsync(user => user.Id == grzybiarz.Id, cancellationToken)
+                     ?? throw new InvalidOperationException($"Grzybiarz {grzybiarz.Id} not found.");
 
         GrzybiarzMapper.UpdateEntity(grzybiarz, entity);
 
@@ -108,15 +113,67 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
         return GrzybiarzMapper.ToModel(entity);
     }
 
-    public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<(UpdateGrzybiarzRoleResult Result, Grzybiarz? User)> UpdateRoleIfNotLastAdminAsync(
+        int id,
+        ModelUserRole role,
+        CancellationToken cancellationToken = default)
     {
-        var entity = await context.Grzybiarze
-            .SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
-        if (entity is null)
-            return;
+        var entityRole = (EntityUserRole)role;
 
-        context.Grzybiarze.Remove(entity);
-        await context.SaveChangesAsync(cancellationToken);
+        var query = context.Grzybiarze.Where(user => user.Id == id);
+        if (entityRole != EntityUserRole.Admin)
+            query = WhereNotLastAdmin(query, id);
+
+        var affectedRows = await query.ExecuteUpdateAsync(
+                s => s.SetProperty(user => user.Rola, entityRole),
+                cancellationToken);
+
+        if (affectedRows > 0)
+        {
+            DetachTracked(id);
+            var updated = await GetByIdAnyStatusAsync(id, cancellationToken);
+            return updated is null
+                ? (UpdateGrzybiarzRoleResult.NotFound, null)
+                : (UpdateGrzybiarzRoleResult.Updated, updated);
+        }
+
+        var exists = await context.Grzybiarze.AnyAsync(user => user.Id == id, cancellationToken);
+        return (exists ? UpdateGrzybiarzRoleResult.LastAdmin : UpdateGrzybiarzRoleResult.NotFound, null);
+    }
+
+    public async Task<DeleteGrzybiarzResult> DeleteAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var query = context.Grzybiarze.Where(user => user.Id == id);
+        query = WhereNotLastAdmin(query, id);
+        query = WhereNotSoleOrganizer(query, id);
+
+        if (await query.ExecuteDeleteAsync(cancellationToken) > 0)
+        {
+            DetachTracked(id);
+            return DeleteGrzybiarzResult.Deleted;
+        }
+
+        var rola = await context.Grzybiarze
+            .Where(user => user.Id == id)
+            .Select(user => (EntityUserRole?)user.Rola)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (rola is null)
+            return DeleteGrzybiarzResult.NotFound;
+
+        if (rola == EntityUserRole.Admin && !await HasOtherAdminAsync(id, cancellationToken))
+            return DeleteGrzybiarzResult.LastAdmin;
+
+
+        return DeleteGrzybiarzResult.SoleOrganizer;
+    }
+
+    private void DetachTracked(int id)
+    {
+        var tracked = context.ChangeTracker.Entries<GrzybiarzEntity>()
+            .FirstOrDefault(entry => entry.Entity.Id == id);
+        if (tracked is not null)
+            tracked.State = EntityState.Detached;
     }
 
     public async Task DeleteIfUnconfirmedTokenAsync(
@@ -127,8 +184,8 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
         var entity = await context.Grzybiarze
             .SingleOrDefaultAsync(
                 user => user.Id == id
-                    && !user.EmailConfirmed
-                    && user.EmailConfirmationTokenHash == expectedTokenHash,
+                        && !user.EmailConfirmed
+                        && user.EmailConfirmationTokenHash == expectedTokenHash,
                 cancellationToken);
         if (entity is null)
             return;
@@ -158,6 +215,20 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
             .SingleOrDefaultAsync(
                 user => user.Id == id && user.EmailConfirmed,
                 cancellationToken);
+        return result is null ? null : GrzybiarzMapper.ToModel(result);
+    }
+
+    public async Task<Grzybiarz?> GetByIdAnyStatusAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var result = await context.Grzybiarze.AsNoTracking()
+            .SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
+        return result is null ? null : GrzybiarzMapper.ToModel(result);
+    }
+
+    public async Task<Grzybiarz?> GetByPendingEmailAsync(string email, CancellationToken cancellationToken = default)
+    {
+        var result = await context.Grzybiarze.AsNoTracking()
+            .SingleOrDefaultAsync(user => user.PendingEmail == email, cancellationToken);
         return result is null ? null : GrzybiarzMapper.ToModel(result);
     }
 
@@ -231,4 +302,30 @@ internal sealed class GrzybiarzRepository(OsDbContext context)
             SqliteErrorCode: SqliteConstraintErrorCode,
             SqliteExtendedErrorCode: SqliteConstraintUniqueExtendedErrorCode,
         };
+
+    private IQueryable<GrzybiarzEntity> WhereNotLastAdmin(IQueryable<GrzybiarzEntity> query,
+        int id) =>
+        query.Where(user =>
+            user.Rola != EntityUserRole.Admin
+            || context.Grzybiarze.Any(other =>
+                other.Id != id
+                && other.EmailConfirmed
+                && other.Rola == EntityUserRole.Admin));
+
+    private IQueryable<GrzybiarzEntity> WhereNotSoleOrganizer(IQueryable<GrzybiarzEntity> query,
+        int id) =>
+        query.Where(user => !context.GrzybobranieMembers.Any(member =>
+            member.GrzybiarzId == id
+            && member.Rola == EntityEventRole.Organizator
+            && !context.GrzybobranieMembers.Any(other =>
+                other.Rola == EntityEventRole.Organizator
+                && other.GrzybiarzId != id
+                && other.GrzybobranieId == member.GrzybobranieId)));
+
+    private Task<bool> HasOtherAdminAsync(int id, CancellationToken ct) => context.Grzybiarze.AnyAsync(other =>
+            other.Id != id
+            && other.EmailConfirmed
+            && other.Rola == EntityUserRole.Admin,
+        ct);
+
 }
