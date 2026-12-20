@@ -351,7 +351,7 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
                             if (v != null) setState(() => _status = v);
                           },
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 24),
                         FilledButton(
                           onPressed: _saving ? null : _save,
                           child: Padding(

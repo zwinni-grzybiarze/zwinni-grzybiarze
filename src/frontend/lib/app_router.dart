@@ -18,6 +18,7 @@ import 'package:onlyshrooms/features/shell/main_shell.dart';
 import 'package:onlyshrooms/features/zadania/detail_page.dart';
 import 'package:onlyshrooms/features/zadania/edit_page.dart';
 import 'package:onlyshrooms/features/zadania/list_page.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 /// Created once; auth changes refresh redirects via [refreshListenable].
 final goRouterProvider = Provider<GoRouter>((ref) {
@@ -208,7 +209,16 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
     ],
-    errorBuilder: (context, state) =>
-        Scaffold(body: Center(child: Text('Nie znaleziono: ${state.error}'))),
+    errorBuilder: (context, state) => Scaffold(
+      body: EmptyForestMessage(
+        'Nie znaleziono: ${state.error}',
+        icon: Icons.error_outline,
+        action: FilledButton.icon(
+          onPressed: () => context.go('/'),
+          icon: const Icon(Icons.home_outlined),
+          label: const Text('Strona główna'),
+        ),
+      ),
+    ),
   );
 });

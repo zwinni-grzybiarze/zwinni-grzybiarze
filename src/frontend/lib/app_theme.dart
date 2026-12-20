@@ -104,7 +104,7 @@ class OnlyShroomsTheme {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontFamily: uiFont,
-            color: selected ? bark : cream.withValues(alpha: 0.72),
+            color: selected ? Colors.white : cream.withValues(alpha: 0.72),
             fontSize: 12,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           );

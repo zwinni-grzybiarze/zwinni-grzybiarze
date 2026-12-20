@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
+import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
@@ -45,12 +46,17 @@ class UserProfilePage extends ConsumerWidget {
         leading: BackButton(onPressed: () => popOrGo(context, '/uzytkownicy')),
         title: const Text('Profil'),
         actions: [
-          if (canDelete && loadedUser != null)
-            IconButton(
+          if (canDelete && loadedUser != null) ...[
+            AppBarOutlineButton(
+              label: 'Usuń',
               tooltip: 'Usuń użytkownika',
-              icon: const Icon(Icons.delete_outline),
+              icon: Icons.delete_outline,
+              compact: context.isCompact,
+              iconAtEnd: true,
               onPressed: () => _deleteUser(context, ref, loadedUser),
             ),
+            const SizedBox(width: 12),
+          ],
         ],
       ),
       body: async.when(
@@ -69,15 +75,25 @@ class UserProfilePage extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CircleAvatar(
-                      radius: 48,
-                      backgroundColor: OnlyShroomsTheme.moss,
-                      child: Text(
-                        _initials(user),
-                        style: const TextStyle(
-                          color: OnlyShroomsTheme.cream,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: cream.withValues(alpha: 0.45),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: CircleAvatar(
+                        radius: 44,
+                        backgroundColor: OnlyShroomsTheme.moss,
+                        child: Text(
+                          _initials(user),
+                          style: const TextStyle(
+                            color: OnlyShroomsTheme.cream,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),

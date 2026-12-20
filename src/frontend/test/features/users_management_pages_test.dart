@@ -135,7 +135,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Usuń użytkownika'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Usuń'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Usuń'));
       await tester.pumpAndSettle();
 
       expect(adapter.deletedIds, ['2']);

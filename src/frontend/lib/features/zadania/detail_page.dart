@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
@@ -99,9 +100,11 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          if (z != null && _canManage)
-            IconButton(
-              tooltip: 'Edytuj',
+          if (z != null && _canManage) ...[
+            AppBarOutlineButton(
+              label: 'Edytuj',
+              icon: Icons.edit_outlined,
+              compact: context.isCompact,
               onPressed: () {
                 final location = Uri(
                   path: '/zadania/${z.id}/edit',
@@ -112,8 +115,9 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
                 );
                 context.push(location.toString());
               },
-              icon: const Icon(Icons.edit),
             ),
+            const SizedBox(width: 12),
+          ],
         ],
       ),
       body: ctrl.detailLoading
@@ -163,7 +167,7 @@ class _OverviewTab extends ConsumerWidget {
         ? 'Wczytywanie…'
         : grzybobranieError != null
         ? 'Nie udało się wczytać nazwy — id: $grzybobranieId'
-        : '${grzybobranieName ?? 'Grzybobranie'} ($grzybobranieId)';
+        : grzybobranieName ?? 'Grzybobranie (#$grzybobranieId)';
     final createdBy = _userLabel(z.createdById);
     final assignedTo = _userLabel(z.assignedToId);
 
@@ -175,6 +179,7 @@ class _OverviewTab extends ConsumerWidget {
             children: [
               DetailMeta(
                 label: 'Status',
+                icon: Icons.flag_outlined,
                 value: z.status?.label ?? '—',
                 stacked: compact,
                 trailing: z.status == null
@@ -186,23 +191,71 @@ class _OverviewTab extends ConsumerWidget {
               ),
               DetailMeta(
                 label: 'Grzybobranie',
+                icon: Icons.forest_outlined,
                 value: grzybobranie,
                 stacked: compact,
+                trailing: grzybobranieId == null
+                    ? null
+                    : InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () =>
+                            context.push('/grzybobrania/$grzybobranieId'),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  grzybobranie,
+                                  style: Theme.of(context).textTheme.bodyLarge
+                                      ?.copyWith(
+                                        color: OnlyShroomsTheme.moss,
+                                        fontWeight: FontWeight.w600,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: OnlyShroomsTheme.moss
+                                            .withValues(alpha: 0.4),
+                                      ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.open_in_new,
+                                size: 15,
+                                color: OnlyShroomsTheme.moss,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
               ),
               DetailMeta(
                 label: 'Utworzone przez',
+                icon: Icons.person_outline,
                 value: createdBy,
                 stacked: compact,
               ),
               DetailMeta(
                 label: 'Przypisane do',
+                icon: Icons.assignment_ind_outlined,
                 value: assignedTo,
                 stacked: compact,
               ),
-              const SizedBox(height: 8),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Divider(),
+              ),
               Text('Opis', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(z.opis?.isNotEmpty == true ? z.opis! : 'Brak opisu'),
+              const SizedBox(height: 6),
+              Text(
+                z.opis?.isNotEmpty == true ? z.opis! : 'Brak opisu',
+                style: z.opis?.isNotEmpty == true
+                    ? Theme.of(context).textTheme.bodyMedium
+                    : Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: OnlyShroomsTheme.bark.withValues(alpha: 0.6),
+                        fontStyle: FontStyle.italic,
+                      ),
+              ),
             ],
           ),
         ),

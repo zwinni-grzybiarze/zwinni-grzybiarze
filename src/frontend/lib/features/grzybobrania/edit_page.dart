@@ -223,35 +223,77 @@ class _GrzybobranieEditPageState extends ConsumerState<GrzybobranieEditPage> {
                           },
                         ),
                         const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _dataOd,
-                          readOnly: true,
-                          decoration: InputDecoration(
-                            labelText: 'Data od',
-                            suffixIcon: IconButton(
-                              icon: const Icon(Icons.calendar_today),
-                              onPressed: () => _pickDate(_dataOd),
+                        if (compact) ...[
+                          TextFormField(
+                            controller: _dataOd,
+                            readOnly: true,
+                            decoration: InputDecoration(
+                              labelText: 'Data od',
+                              suffixIcon: IconButton(
+                                icon: const Icon(Icons.calendar_today),
+                                onPressed: () => _pickDate(_dataOd),
+                              ),
                             ),
+                            validator: (v) =>
+                                (v == null || v.isEmpty) ? 'Wymagane' : null,
+                            onTap: () => _pickDate(_dataOd),
                           ),
-                          validator: (v) =>
-                              (v == null || v.isEmpty) ? 'Wymagane' : null,
-                          onTap: () => _pickDate(_dataOd),
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _dataDo,
-                          readOnly: true,
-                          decoration: InputDecoration(
-                            labelText: 'Data do',
-                            suffixIcon: IconButton(
-                              icon: const Icon(Icons.calendar_today),
-                              onPressed: () => _pickDate(_dataDo),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _dataDo,
+                            readOnly: true,
+                            decoration: InputDecoration(
+                              labelText: 'Data do',
+                              suffixIcon: IconButton(
+                                icon: const Icon(Icons.calendar_today),
+                                onPressed: () => _pickDate(_dataDo),
+                              ),
                             ),
+                            validator: (v) =>
+                                (v == null || v.isEmpty) ? 'Wymagane' : null,
+                            onTap: () => _pickDate(_dataDo),
                           ),
-                          validator: (v) =>
-                              (v == null || v.isEmpty) ? 'Wymagane' : null,
-                          onTap: () => _pickDate(_dataDo),
-                        ),
+                        ] else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _dataOd,
+                                  readOnly: true,
+                                  decoration: InputDecoration(
+                                    labelText: 'Data od',
+                                    suffixIcon: IconButton(
+                                      icon: const Icon(Icons.calendar_today),
+                                      onPressed: () => _pickDate(_dataOd),
+                                    ),
+                                  ),
+                                  validator: (v) => (v == null || v.isEmpty)
+                                      ? 'Wymagane'
+                                      : null,
+                                  onTap: () => _pickDate(_dataOd),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _dataDo,
+                                  readOnly: true,
+                                  decoration: InputDecoration(
+                                    labelText: 'Data do',
+                                    suffixIcon: IconButton(
+                                      icon: const Icon(Icons.calendar_today),
+                                      onPressed: () => _pickDate(_dataDo),
+                                    ),
+                                  ),
+                                  validator: (v) => (v == null || v.isEmpty)
+                                      ? 'Wymagane'
+                                      : null,
+                                  onTap: () => _pickDate(_dataDo),
+                                ),
+                              ),
+                            ],
+                          ),
                         const SizedBox(height: 24),
                         FilledButton(
                           onPressed: _saving ? null : _save,

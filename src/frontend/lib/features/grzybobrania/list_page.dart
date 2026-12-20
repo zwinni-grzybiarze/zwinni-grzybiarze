@@ -17,9 +17,6 @@ class GrzybobraniaListPage extends ConsumerStatefulWidget {
 }
 
 class _GrzybobraniaListPageState extends ConsumerState<GrzybobraniaListPage> {
-  static const _filterButtonWidth = 48.0;
-  static const _searchButtonWidth = 96.0;
-
   final _searchCtrl = TextEditingController();
 
   @override
@@ -47,22 +44,61 @@ class _GrzybobraniaListPageState extends ConsumerState<GrzybobraniaListPage> {
     final ctrl = ref.watch(grzybobraniaControllerProvider);
     final page = ctrl.page;
     final compact = context.isCompact;
-    final searchButtonWidth = compact ? 48.0 : _searchButtonWidth;
+    final hasActiveFilters =
+        ctrl.selectedStatuses.length !=
+            GrzybobranieStatus.defaultListFilters.length ||
+        ctrl.selectedStatuses.any((s) => s.isArchived);
+
+    final showPager =
+        !ctrl.loading &&
+        ctrl.error == null &&
+        ctrl.selectedStatuses.isNotEmpty &&
+        page != null &&
+        page.content.isNotEmpty;
+
+    final addButton = compact
+        ? SizedBox(
+            width: 56,
+            height: 56,
+            child: IconButton.filled(
+              tooltip: 'Nowe grzybobranie',
+              onPressed: () => context.push('/grzybobrania/new'),
+              style: IconButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(56, 56),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: OnlyShroomsTheme.moss,
+                foregroundColor: OnlyShroomsTheme.cream,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    OnlyShroomsTheme.radiusMd,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.add),
+            ),
+          )
+        : SizedBox(
+            height: 56,
+            child: FilledButton.icon(
+              onPressed: () => context.push('/grzybobrania/new'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 56),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                backgroundColor: OnlyShroomsTheme.moss,
+                foregroundColor: OnlyShroomsTheme.cream,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    OnlyShroomsTheme.radiusMd,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text('Nowe grzybobranie'),
+            ),
+          );
 
     return Scaffold(
-      floatingActionButton: ColumnFab(
-        child: compact
-            ? FloatingActionButton(
-                onPressed: () => context.push('/grzybobrania/new'),
-                tooltip: 'Nowe grzybobranie',
-                child: const Icon(Icons.add),
-              )
-            : FloatingActionButton.extended(
-                onPressed: () => context.push('/grzybobrania/new'),
-                icon: const Icon(Icons.add),
-                label: const Text('Nowe grzybobranie'),
-              ),
-      ),
       body: AdaptivePage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -80,6 +116,7 @@ class _GrzybobraniaListPageState extends ConsumerState<GrzybobraniaListPage> {
                 menuChildren: const [_GrzybobraniaFiltersMenu()],
                 builder: (context, menuController, child) => FilterWellButton(
                   tooltip: 'Filtry grzybobrań',
+                  active: hasActiveFilters,
                   onPressed: () => menuController.isOpen
                       ? menuController.close()
                       : menuController.open(),
@@ -90,57 +127,69 @@ class _GrzybobraniaListPageState extends ConsumerState<GrzybobraniaListPage> {
             if (ctrl.loading)
               const Expanded(child: Center(child: CircularProgressIndicator()))
             else if (ctrl.error != null)
-              Expanded(child: EmptyForestMessage(ctrl.error!))
-            else if (ctrl.selectedStatuses.isEmpty)
-              const Expanded(child: EmptyForestMessage('Wybierz status'))
-            else if (page == null || page.content.isEmpty)
-              const Expanded(child: EmptyForestMessage('Brak grzybobrań'))
-            else ...[
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final tileWidth =
-                        (constraints.maxWidth -
-                                8 -
-                                _filterButtonWidth -
-                                8 -
-                                searchButtonWidth)
-                            .clamp(0.0, constraints.maxWidth);
-                    return ListView.separated(
-                      itemCount: page.content.length,
-                      separatorBuilder: (context, index) =>
-                          SizedBox(height: compact ? 6 : 8),
-                      itemBuilder: (context, i) {
-                        return Align(
-                          alignment: Alignment.centerLeft,
-                          child: SizedBox(
-                            width: tileWidth,
-                            child: _GrzybobranieTile(
-                              item: page.content[i],
-                              compact: compact,
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
+                child: EmptyForestMessage(
+                  ctrl.error!,
+                  icon: Icons.error_outline,
+                  action: OutlinedButton.icon(
+                    onPressed: _runSearch,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Spróbuj ponownie'),
+                  ),
+                ),
+              )
+            else if (ctrl.selectedStatuses.isEmpty)
+              const Expanded(
+                child: EmptyForestMessage(
+                  'Wybierz status',
+                  icon: Icons.filter_alt_off_outlined,
+                ),
+              )
+            else if (page == null || page.content.isEmpty)
+              const Expanded(
+                child: EmptyForestMessage(
+                  'Brak grzybobrań',
+                  icon: Icons.forest_outlined,
+                ),
+              )
+            else
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  itemCount: page.content.length,
+                  separatorBuilder: (context, index) =>
+                      SizedBox(height: compact ? 8 : 10),
+                  itemBuilder: (context, i) => _GrzybobranieTile(
+                    item: page.content[i],
+                    compact: compact,
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              CreamPager(
-                label:
-                    'Strona ${page.number + 1} / ${page.totalPages} '
-                    '(${page.totalElements})',
-                hasPrevious: page.hasPrevious,
-                hasNext: page.hasNext,
-                onPrevious: () => ref
-                    .read(grzybobraniaControllerProvider.notifier)
-                    .loadList(page: page.number - 1),
-                onNext: () => ref
-                    .read(grzybobraniaControllerProvider.notifier)
-                    .loadList(page: page.number + 1),
-              ),
-            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (showPager)
+                  Expanded(
+                    child: CreamPager(
+                      label:
+                          'Strona ${page.number + 1} / ${page.totalPages} '
+                          '(${page.totalElements})',
+                      hasPrevious: page.hasPrevious,
+                      hasNext: page.hasNext,
+                      onPrevious: () => ref
+                          .read(grzybobraniaControllerProvider.notifier)
+                          .loadList(page: page.number - 1),
+                      onNext: () => ref
+                          .read(grzybobraniaControllerProvider.notifier)
+                          .loadList(page: page.number + 1),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                const SizedBox(width: 12),
+                addButton,
+              ],
+            ),
           ],
         ),
       ),
@@ -194,42 +243,98 @@ class _GrzybobranieTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = item.status;
+    final metaStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: OnlyShroomsTheme.bark.withValues(alpha: 0.72),
+    );
+    final iconColor = OnlyShroomsTheme.moss.withValues(alpha: 0.8);
+
     return ForestListCard(
       accent: status == null ? null : grzybobranieStatusColor(status),
-      child: ListTile(
-        contentPadding: EdgeInsets.symmetric(
+      onTap: () => context.push('/grzybobrania/${item.id}'),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
           horizontal: compact ? 12 : 16,
-          vertical: compact ? 6 : 8,
+          vertical: compact ? 12 : 14,
         ),
-        title: Text(
-          item.nazwa,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: compact ? 15 : null,
-          ),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (item.lokalizacja != null) Text(item.lokalizacja!),
-            if (item.dataOd != null || item.dataDo != null)
-              Text(
-                '${item.dataOd ?? '?'} → ${item.dataDo ?? '?'}',
-                style: Theme.of(context).textTheme.bodySmall,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    item.nazwa,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: OnlyShroomsTheme.bark,
+                      fontWeight: FontWeight.w600,
+                      fontSize: compact ? 15 : 16,
+                    ),
+                  ),
+                  if (item.lokalizacja != null &&
+                      item.lokalizacja!.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Icon(Icons.place_outlined, size: 15, color: iconColor),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            item.lokalizacja!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: OnlyShroomsTheme.bark.withValues(
+                                    alpha: 0.82,
+                                  ),
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (item.dataOd != null || item.dataDo != null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 13,
+                          color: iconColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${item.dataOd ?? '?'} → ${item.dataDo ?? '?'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: metaStyle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
               ),
-          ],
-        ),
-        isThreeLine:
-            !compact &&
-            item.lokalizacja != null &&
-            (item.dataOd != null || item.dataDo != null),
-        trailing: status == null
-            ? null
-            : StatusPill(
+            ),
+            if (status != null) ...[
+              const SizedBox(width: 12),
+              StatusPill(
                 label: compact ? _shortStatus(status) : status.label,
                 color: grzybobranieStatusColor(status),
               ),
-        onTap: () => context.push('/grzybobrania/${item.id}'),
+            ],
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right,
+              color: OnlyShroomsTheme.bark.withValues(alpha: 0.4),
+            ),
+          ],
+        ),
       ),
     );
   }

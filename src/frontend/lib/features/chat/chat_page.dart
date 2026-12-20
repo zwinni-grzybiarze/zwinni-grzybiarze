@@ -70,21 +70,45 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         child: Column(
           children: [
             if (ctrl.error != null)
-              MaterialBanner(
-                content: Text(ctrl.error!),
-                actions: [
-                  TextButton(
-                    onPressed: () =>
-                        ref.read(chatControllerProvider.notifier).start(),
-                    child: const Text('Ponów'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: PaperPanel(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
                   ),
-                ],
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.wifi_off_outlined,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          ctrl.error!,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: OnlyShroomsTheme.bark),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            ref.read(chatControllerProvider.notifier).start(),
+                        child: const Text('Ponów'),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             Expanded(
               child: ctrl.loading && ctrl.messages.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : ctrl.messages.isEmpty
-                  ? const EmptyForestMessage('Brak wiadomości')
+                  ? const EmptyForestMessage(
+                      'Brak wiadomości',
+                      icon: Icons.chat_bubble_outline,
+                    )
                   : ListView.builder(
                       controller: _scrollCtrl,
                       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -96,55 +120,125 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                       },
                     ),
             ),
+            if (!ctrl.connected && !ctrl.loading && ctrl.error == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: OnlyShroomsTheme.amber,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Łączenie z czatem…',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: OnlyShroomsTheme.cream.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 4),
                 child: ForestGlass(
                   borderRadius: BorderRadius.circular(
-                    OnlyShroomsTheme.radiusMd,
+                    OnlyShroomsTheme.radiusLg,
                   ),
                   border: Border.all(color: OnlyShroomsTheme.hairline),
-                  fill: OnlyShroomsTheme.bark.withValues(alpha: 0.38),
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                  fill: OnlyShroomsTheme.bark.withValues(alpha: 0.44),
+                  padding: const EdgeInsets.all(8),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: TextField(
-                          controller: _inputCtrl,
-                          focusNode: _inputFocus,
-                          minLines: 1,
-                          maxLines: 4,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _send(),
-                          decoration: const InputDecoration(
-                            hintText: 'Napisz wiadomość…',
-                            isDense: true,
+                        child: ListenableBuilder(
+                          listenable: _inputFocus,
+                          builder: (context, child) {
+                            final focused = _inputFocus.hasFocus;
+                            return ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: OnlyShroomsTheme.paper.withValues(
+                                    alpha: 0.96,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    OnlyShroomsTheme.radiusSm,
+                                  ),
+                                  border: Border.all(
+                                    color: focused
+                                        ? OnlyShroomsTheme.moss
+                                        : OnlyShroomsTheme.paperBorder,
+                                    width: focused ? 1.5 : 1,
+                                  ),
+                                ),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: Center(
+                            heightFactor: 1,
+                            child: TextField(
+                              controller: _inputCtrl,
+                              focusNode: _inputFocus,
+                              minLines: 1,
+                              maxLines: 4,
+                              textInputAction: TextInputAction.send,
+                              onSubmitted: (_) => _send(),
+                              decoration: const InputDecoration(
+                                hintText: 'Napisz wiadomość…',
+                                isDense: true,
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconButton.filled(
-                        onPressed: ctrl.sending || !ctrl.connected
-                            ? null
-                            : _send,
-                        style: IconButton.styleFrom(
-                          backgroundColor: OnlyShroomsTheme.moss,
-                          foregroundColor: OnlyShroomsTheme.cream,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              OnlyShroomsTheme.radiusSm,
+                      SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: IconButton.filled(
+                          tooltip: 'Wyślij',
+                          onPressed: ctrl.sending || !ctrl.connected
+                              ? null
+                              : _send,
+                          style: IconButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(48, 48),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            backgroundColor: OnlyShroomsTheme.moss,
+                            foregroundColor: OnlyShroomsTheme.cream,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                OnlyShroomsTheme.radiusSm,
+                              ),
                             ),
                           ),
+                          icon: ctrl.sending
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.send),
                         ),
-                        icon: ctrl.sending
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.send),
                       ),
                     ],
                   ),
@@ -210,6 +304,13 @@ class _ChatBubble extends StatelessWidget {
               border: mine
                   ? null
                   : Border.all(color: OnlyShroomsTheme.paperBorder),
+              boxShadow: [
+                BoxShadow(
+                  color: OnlyShroomsTheme.bark.withValues(alpha: 0.14),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: mine

@@ -98,43 +98,43 @@ class _ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.error_outline,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.error_outline,
+          color: OnlyShroomsTheme.amber,
+          size: 48,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Logowanie nie powiodło się',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
             color: OnlyShroomsTheme.cream,
-            size: 48,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: 16),
-          Text(
-            'Logowanie nie powiodło się',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: OnlyShroomsTheme.cream,
-              fontWeight: FontWeight.w600,
-            ),
-            textAlign: TextAlign.center,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          error,
+          style: TextStyle(
+            color: OnlyShroomsTheme.cream.withValues(alpha: 0.9),
+            fontSize: 13,
           ),
-          const SizedBox(height: 8),
-          Text(
-            error,
-            style: const TextStyle(color: OnlyShroomsTheme.cream, fontSize: 13),
-            textAlign: TextAlign.center,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 24),
+        FilledButton.icon(
+          onPressed: () => context.go('/login'),
+          icon: const Icon(Icons.arrow_back),
+          label: const Text('Wróć do logowania'),
+          style: FilledButton.styleFrom(
+            backgroundColor: OnlyShroomsTheme.paper,
+            foregroundColor: OnlyShroomsTheme.bark,
           ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: () => context.go('/login'),
-            icon: const Icon(Icons.arrow_back),
-            label: const Text('Wróć do logowania'),
-            style: FilledButton.styleFrom(
-              backgroundColor: OnlyShroomsTheme.paper,
-              foregroundColor: OnlyShroomsTheme.bark,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -80,16 +80,21 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
         ),
         actions: [
           if (g != null && !g.isArchived && canManageEvent) ...[
-            IconButton(
-              tooltip: 'Edytuj',
+            AppBarOutlineButton(
+              label: 'Edytuj',
+              icon: Icons.edit_outlined,
+              compact: compact,
               onPressed: () => context.push('/grzybobrania/${g.id}/edit'),
-              icon: const Icon(Icons.edit),
             ),
-            IconButton(
-              tooltip: 'Usuń',
+            const SizedBox(width: 8),
+            AppBarOutlineButton(
+              label: 'Usuń',
+              icon: Icons.delete_outline,
+              compact: compact,
+              iconAtEnd: true,
               onPressed: () => _confirmDelete(g),
-              icon: const Icon(Icons.delete_outline),
             ),
+            const SizedBox(width: 12),
           ],
         ],
         bottom: TabBar(
@@ -119,9 +124,9 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
                   ),
                 ]
               : const [
-                  Tab(height: 30, text: 'Szczegóły'),
-                  Tab(height: 30, text: 'Zadania'),
-                  Tab(height: 30, text: 'Członkowie'),
+                  Tab(height: 40, text: 'Szczegóły'),
+                  Tab(height: 40, text: 'Zadania'),
+                  Tab(height: 40, text: 'Członkowie'),
                 ],
         ),
       ),
@@ -238,6 +243,7 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
                     if (value != null) setDialogState(() => selectedId = value);
                   },
                 ),
+                const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   initialValue: role,
                   decoration: const InputDecoration(labelText: 'Rola'),
@@ -341,6 +347,7 @@ class _OverviewTab extends ConsumerWidget {
             children: [
               DetailMeta(
                 label: 'Status',
+                icon: Icons.flag_outlined,
                 value: g.status?.label ?? '—',
                 stacked: compact,
                 trailing: g.status == null
@@ -352,18 +359,37 @@ class _OverviewTab extends ConsumerWidget {
               ),
               DetailMeta(
                 label: 'Lokalizacja',
+                icon: Icons.place_outlined,
                 value: g.lokalizacja ?? '—',
                 stacked: compact,
               ),
               DetailMeta(
                 label: 'Okres',
+                icon: Icons.calendar_today_outlined,
                 value: '${g.dataOd ?? '?'} → ${g.dataDo ?? '?'}',
                 stacked: compact,
               ),
-              const SizedBox(height: 8),
+              DetailMeta(
+                label: 'Liczba członków',
+                icon: Icons.group_outlined,
+                value: '${g.czlonkowie.length}',
+                stacked: compact,
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Divider(),
+              ),
               Text('Opis', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(g.opis?.isNotEmpty == true ? g.opis! : 'Brak opisu'),
+              const SizedBox(height: 6),
+              Text(
+                g.opis?.isNotEmpty == true ? g.opis! : 'Brak opisu',
+                style: g.opis?.isNotEmpty == true
+                    ? Theme.of(context).textTheme.bodyMedium
+                    : Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: OnlyShroomsTheme.bark.withValues(alpha: 0.6),
+                        fontStyle: FontStyle.italic,
+                      ),
+              ),
             ],
           ),
         ),
@@ -451,32 +477,28 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Nie udało się wczytać zadań: $_error',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: OnlyShroomsTheme.cream),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton(
-                          onPressed: _loadZadania,
-                          child: const Text('Spróbuj ponownie'),
-                        ),
-                      ],
+                ? EmptyForestMessage(
+                    'Nie udało się wczytać zadań: $_error',
+                    icon: Icons.error_outline,
+                    action: OutlinedButton.icon(
+                      onPressed: _loadZadania,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Spróbuj ponownie'),
                     ),
                   )
                 : _zadania.isEmpty
-                ? const EmptyForestMessage('Brak zadań')
+                ? const EmptyForestMessage(
+                    'Brak zadań',
+                    icon: Icons.task_alt_outlined,
+                  )
                 : ListView.separated(
                     padding: context.pagePadding.copyWith(
                       top: context.isCompact ? 12 : 16,
+                      bottom: 80,
                     ),
                     itemCount: _zadania.length,
                     separatorBuilder: (context, index) =>
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final zadanie = _zadania[index];
                       final status = zadanie.status;
@@ -485,8 +507,24 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                             ? null
                             : zadanieStatusColor(status),
                         child: ListTile(
-                          title: Text(zadanie.nazwa),
-                          subtitle: Text(status?.label ?? 'Bez statusu'),
+                          title: Text(
+                            zadanie.nazwa,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: status == null
+                              ? const Text('Bez statusu')
+                              : Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: StatusPill(
+                                      label: status.label,
+                                      color: zadanieStatusColor(status),
+                                    ),
+                                  ),
+                                ),
                           trailing: canManageTasks
                               ? Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -588,30 +626,50 @@ class _MembersTab extends ConsumerWidget {
     return AdaptivePage(
       padding: EdgeInsets.zero,
       child: members.isEmpty
-          ? const EmptyForestMessage('Brak członków')
+          ? const EmptyForestMessage(
+              'Brak członków',
+              icon: Icons.group_outlined,
+            )
           : ListView.separated(
-              padding: context.pagePadding,
+              padding: context.pagePadding.copyWith(bottom: 80),
               itemCount: members.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 6),
+              separatorBuilder: (context, index) => const SizedBox(height: 8),
               itemBuilder: (context, i) {
                 final m = members[i];
+                final isOrganizer = m.rola == 'Organizator';
                 return ForestListCard(
-                  accent: m.rola == 'Organizator'
+                  accent: isOrganizer
                       ? OnlyShroomsTheme.leaf
                       : OnlyShroomsTheme.moss,
                   child: ListTile(
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: compact ? 12 : 16,
-                      vertical: 4,
+                      vertical: 6,
                     ),
                     leading: CircleAvatar(
-                      backgroundColor: OnlyShroomsTheme.moss,
+                      backgroundColor: isOrganizer
+                          ? OnlyShroomsTheme.leaf
+                          : OnlyShroomsTheme.moss,
                       foregroundColor: OnlyShroomsTheme.cream,
-                      child: Text(m.imie.isNotEmpty ? m.imie[0] : '?'),
+                      child: Text(
+                        m.imie.isNotEmpty ? m.imie[0].toUpperCase() : '?',
+                      ),
                     ),
-                    title: Text(m.displayName),
-                    subtitle: Text(
-                      m.rola == 'Organizator' ? 'Organizator' : 'Grzybiarz',
+                    title: Text(
+                      m.displayName,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: StatusPill(
+                          label: isOrganizer ? 'Organizator' : 'Grzybiarz',
+                          color: isOrganizer
+                              ? OnlyShroomsTheme.leaf
+                              : OnlyShroomsTheme.moss,
+                        ),
+                      ),
                     ),
                     onTap: canManage && m.id != me?.id
                         ? () => _manageMember(context, ref, m)
@@ -657,6 +715,9 @@ class _MembersTab extends ConsumerWidget {
               child: const Text('Anuluj'),
             ),
             TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(dialogContext).colorScheme.error,
+              ),
               onPressed: () => Navigator.pop(dialogContext, 'remove'),
               child: const Text('Usuń z grzybobrania'),
             ),

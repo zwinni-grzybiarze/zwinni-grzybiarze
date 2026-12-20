@@ -29,15 +29,25 @@ class ProfilPage extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (user != null) ...[
-                            CircleAvatar(
-                              radius: 36,
-                              backgroundColor: OnlyShroomsTheme.moss,
-                              child: Text(
-                                _initials(user.imie, user.nazwisko),
-                                style: const TextStyle(
-                                  color: OnlyShroomsTheme.cream,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w700,
+                            Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: cream.withValues(alpha: 0.45),
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: CircleAvatar(
+                                radius: 36,
+                                backgroundColor: OnlyShroomsTheme.moss,
+                                child: Text(
+                                  _initials(user.imie, user.nazwisko),
+                                  style: const TextStyle(
+                                    color: OnlyShroomsTheme.cream,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
@@ -74,48 +84,68 @@ class ProfilPage extends ConsumerWidget {
                                 ),
                               ),
                             const SizedBox(height: 24),
-                            FilledButton.icon(
-                              onPressed: () async {
-                                final updated = await showDialog<bool>(
-                                  context: context,
-                                  builder: (_) => EditProfileDialog(user: user),
-                                );
-                                if (updated == true && context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Profil zaktualizowany.'),
-                                    ),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: () async {
+                                  final updated = await showDialog<bool>(
+                                    context: context,
+                                    builder: (_) =>
+                                        EditProfileDialog(user: user),
                                   );
-                                }
-                              },
-                              icon: const Icon(Icons.edit_outlined),
-                              label: const Text('Edytuj profil'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: OnlyShroomsTheme.paper,
-                                foregroundColor: OnlyShroomsTheme.bark,
+                                  if (updated == true && context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Profil zaktualizowany.'),
+                                      ),
+                                    );
+                                  }
+                                },
+                                icon: const Icon(Icons.edit_outlined),
+                                label: const Text('Edytuj profil'),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48),
+                                  backgroundColor: OnlyShroomsTheme.paper,
+                                  foregroundColor: OnlyShroomsTheme.bark,
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            FilledButton.icon(
-                              onPressed: () => context.push('/uzytkownicy'),
-                              icon: const Icon(Icons.groups_outlined),
-                              label: const Text('Wszyscy użytkownicy'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: OnlyShroomsTheme.paper,
-                                foregroundColor: OnlyShroomsTheme.bark,
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: () => context.push('/uzytkownicy'),
+                                icon: const Icon(Icons.groups_outlined),
+                                label: const Text('Wszyscy użytkownicy'),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48),
+                                  backgroundColor: OnlyShroomsTheme.paper,
+                                  foregroundColor: OnlyShroomsTheme.bark,
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 18),
+                              child: Divider(
+                                color: cream.withValues(alpha: 0.22),
+                              ),
+                            ),
                           ],
-                          FilledButton.icon(
-                            onPressed: () async {
-                              await ref
-                                  .read(authControllerProvider.notifier)
-                                  .signOut();
-                              if (context.mounted) context.go('/login');
-                            },
-                            icon: const Icon(Icons.logout),
-                            label: const Text('Wyloguj'),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: () async {
+                                await ref
+                                    .read(authControllerProvider.notifier)
+                                    .signOut();
+                                if (context.mounted) context.go('/login');
+                              },
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                              ),
+                              icon: const Icon(Icons.logout),
+                              label: const Text('Wyloguj'),
+                            ),
                           ),
                         ],
                       ),

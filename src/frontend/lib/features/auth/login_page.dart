@@ -373,20 +373,43 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
           ),
         if (_localError != null) ...[
-          Text(
-            _localError!,
-            style: const TextStyle(color: OnlyShroomsTheme.amber),
-            textAlign: TextAlign.center,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: OnlyShroomsTheme.amber.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
+              border: Border.all(
+                color: OnlyShroomsTheme.amber.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Text(
+              _localError!,
+              style: const TextStyle(
+                color: OnlyShroomsTheme.amber,
+                fontWeight: FontWeight.w500,
+              ),
+              textAlign: TextAlign.center,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
         ],
         if (_localSuccess != null) ...[
-          Text(
-            _localSuccess!,
-            style: TextStyle(color: cream),
-            textAlign: TextAlign.center,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: OnlyShroomsTheme.mist.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
+              border: Border.all(
+                color: OnlyShroomsTheme.mist.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Text(
+              _localSuccess!,
+              style: TextStyle(color: cream, fontWeight: FontWeight.w500),
+              textAlign: TextAlign.center,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
         ],
         FilledButton(
           onPressed: busy

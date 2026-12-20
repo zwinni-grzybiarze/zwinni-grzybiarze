@@ -50,15 +50,35 @@ class UsersListPage extends ConsumerWidget {
                       ? OnlyShroomsTheme.leaf
                       : OnlyShroomsTheme.moss,
                   child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
                     leading: CircleAvatar(
-                      backgroundColor: OnlyShroomsTheme.moss,
+                      backgroundColor: user.rola == 'Admin'
+                          ? OnlyShroomsTheme.leaf
+                          : OnlyShroomsTheme.moss,
                       foregroundColor: OnlyShroomsTheme.cream,
                       child: Text(
                         user.imie.isNotEmpty ? user.imie[0].toUpperCase() : '?',
                       ),
                     ),
-                    title: Text(user.displayName),
-                    subtitle: Text(Grzybiarz.formatRole(user.rola)),
+                    title: Text(
+                      user.displayName,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: StatusPill(
+                          label: Grzybiarz.formatRole(user.rola),
+                          color: user.rola == 'Admin'
+                              ? OnlyShroomsTheme.leaf
+                              : OnlyShroomsTheme.moss,
+                        ),
+                      ),
+                    ),
                     trailing: canDelete
                         ? Row(
                             mainAxisSize: MainAxisSize.min,
