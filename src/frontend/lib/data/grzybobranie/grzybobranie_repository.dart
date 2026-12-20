@@ -29,9 +29,17 @@ abstract class GrzybobranieRepository {
 
   Future<List<Grzybiarz>> listCzlonkowie(String grzybobranieId);
 
-  Future<void> addCzlonnek(String grzybobranieId, Grzybiarz member, {required String rola});
+  Future<void> addCzlonnek(
+    String grzybobranieId,
+    Grzybiarz member, {
+    required String rola,
+  });
 
-  Future<void> updateCzlonnekRole(String grzybobranieId, String grzybiarzId, {required String rola});
+  Future<void> updateCzlonnekRole(
+    String grzybobranieId,
+    String grzybiarzId, {
+    required String rola,
+  });
 
   Future<void> removeCzlonnek(String grzybobranieId, String grzybiarzId);
 }

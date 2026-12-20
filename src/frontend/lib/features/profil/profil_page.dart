@@ -44,8 +44,9 @@ class ProfilPage extends ConsumerWidget {
                             const SizedBox(height: 16),
                             Text(
                               user.displayName,
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(color: cream),
+                              style: Theme.of(
+                                context,
+                              ).textTheme.headlineSmall?.copyWith(color: cream),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 10),
@@ -73,7 +74,7 @@ class ProfilPage extends ConsumerWidget {
                                 ),
                               ),
                             const SizedBox(height: 24),
-                            OutlinedButton.icon(
+                            FilledButton.icon(
                               onPressed: () async {
                                 final updated = await showDialog<bool>(
                                   context: context,
@@ -87,29 +88,21 @@ class ProfilPage extends ConsumerWidget {
                                   );
                                 }
                               },
-                              icon: Icon(Icons.edit_outlined, color: cream),
-                              label: Text(
-                                'Edytuj profil',
-                                style: TextStyle(color: cream),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(
-                                  color: cream.withValues(alpha: 0.6),
-                                ),
+                              icon: const Icon(Icons.edit_outlined),
+                              label: const Text('Edytuj profil'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: OnlyShroomsTheme.paper,
+                                foregroundColor: OnlyShroomsTheme.bark,
                               ),
                             ),
-                            const SizedBox(height: 16),
-                            OutlinedButton.icon(
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
                               onPressed: () => context.push('/uzytkownicy'),
-                              icon: Icon(Icons.groups_outlined, color: cream),
-                              label: Text(
-                                'Wszyscy użytkownicy',
-                                style: TextStyle(color: cream),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(
-                                  color: cream.withValues(alpha: 0.6),
-                                ),
+                              icon: const Icon(Icons.groups_outlined),
+                              label: const Text('Wszyscy użytkownicy'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: OnlyShroomsTheme.paper,
+                                foregroundColor: OnlyShroomsTheme.bark,
                               ),
                             ),
                             const SizedBox(height: 24),

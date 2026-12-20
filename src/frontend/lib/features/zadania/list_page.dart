@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/zadanie.dart';
 import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 class ZadaniaListPage extends ConsumerStatefulWidget {
   const ZadaniaListPage({super.key});
@@ -55,92 +55,49 @@ class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
     final searchButtonWidth = compact ? 48.0 : _searchButtonWidth;
 
     return Scaffold(
-      floatingActionButton: compact
-          ? FloatingActionButton(
-              onPressed: () => context.push('/zadania/new'),
-              tooltip: 'Nowe zadanie',
-              child: const Icon(Icons.add),
-            )
-          : FloatingActionButton.extended(
-              onPressed: () => context.push('/zadania/new'),
-              icon: const Icon(Icons.add),
-              label: const Text('Nowe zadanie'),
-            ),
+      floatingActionButton: ColumnFab(
+        child: compact
+            ? FloatingActionButton(
+                onPressed: () => context.push('/zadania/new'),
+                tooltip: 'Nowe zadanie',
+                child: const Icon(Icons.add),
+              )
+            : FloatingActionButton.extended(
+                onPressed: () => context.push('/zadania/new'),
+                icon: const Icon(Icons.add),
+                label: const Text('Nowe zadanie'),
+              ),
+      ),
       body: AdaptivePage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'Szukaj po nazwie…',
-                      prefixIcon: const Icon(Icons.search),
-                      isDense: compact,
-                    ),
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _runSearch(),
-                  ),
+            SearchToolbar(
+              controller: _searchCtrl,
+              onSearch: _runSearch,
+              compact: compact,
+              filterButton: MenuAnchor(
+                alignmentOffset: const Offset(0, 8),
+                style: const MenuStyle(
+                  minimumSize: WidgetStatePropertyAll(Size(280, 0)),
+                  padding: WidgetStatePropertyAll(EdgeInsets.all(8)),
                 ),
-                const SizedBox(width: 8),
-                MenuAnchor(
-                  alignmentOffset: const Offset(0, 8),
-                  style: const MenuStyle(
-                    minimumSize: WidgetStatePropertyAll(Size(280, 0)),
-                    padding: WidgetStatePropertyAll(EdgeInsets.all(8)),
-                  ),
-                  menuChildren: const [_TaskFiltersMenu()],
-                  builder: (context, menuController, child) => SizedBox(
-                    width: _filterButtonWidth,
-                    child: IconButton(
-                      tooltip: 'Filtry zadań',
-                      color: OnlyShroomsTheme.cream,
-                      onPressed: () => menuController.isOpen
-                          ? menuController.close()
-                          : menuController.open(),
-                      icon: const Icon(Icons.filter_list),
-                    ),
-                  ),
+                menuChildren: const [_TaskFiltersMenu()],
+                builder: (context, menuController, child) => FilterWellButton(
+                  tooltip: 'Filtry zadań',
+                  onPressed: () => menuController.isOpen
+                      ? menuController.close()
+                      : menuController.open(),
                 ),
-                const SizedBox(width: 8),
-                if (compact)
-                  SizedBox(
-                    width: searchButtonWidth,
-                    child: FilledButton(
-                      onPressed: _runSearch,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: EdgeInsets.zero,
-                      ),
-                      child: const Icon(Icons.search),
-                    ),
-                  )
-                else
-                  SizedBox(
-                    width: searchButtonWidth,
-                    child: FilledButton(
-                      onPressed: _runSearch,
-                      child: const Text('Szukaj'),
-                    ),
-                  ),
-              ],
+              ),
             ),
             SizedBox(height: compact ? 12 : 16),
             if (ctrl.loading)
               const Expanded(child: Center(child: CircularProgressIndicator()))
             else if (ctrl.error != null)
-              Expanded(child: Center(child: Text(ctrl.error!)))
+              Expanded(child: EmptyForestMessage(ctrl.error!))
             else if (page == null || page.content.isEmpty)
-              const Expanded(
-                child: Center(
-                  child: Text(
-                    'Brak zadań',
-                    style: TextStyle(color: OnlyShroomsTheme.cream),
-                  ),
-                ),
-              )
+              const Expanded(child: EmptyForestMessage('Brak zadań'))
             else ...[
               Expanded(
                 child: LayoutBuilder(
@@ -175,51 +132,18 @@ class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Text(
+              CreamPager(
+                label:
                     'Strona ${page.number + 1} / ${page.totalPages} '
                     '(${page.totalElements})',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: OnlyShroomsTheme.cream,
-                    ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          foregroundColor: OnlyShroomsTheme.cream,
-                          disabledForegroundColor: OnlyShroomsTheme.cream
-                              .withValues(alpha: 0.5),
-                        ),
-                        onPressed: page.hasPrevious
-                            ? () => ref
-                                  .read(zadaniaControllerProvider.notifier)
-                                  .loadList(page: page.number - 1)
-                            : null,
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          foregroundColor: OnlyShroomsTheme.cream,
-                          disabledForegroundColor: OnlyShroomsTheme.cream
-                              .withValues(alpha: 0.5),
-                        ),
-                        onPressed: page.hasNext
-                            ? () => ref
-                                  .read(zadaniaControllerProvider.notifier)
-                                  .loadList(page: page.number + 1)
-                            : null,
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-                ],
+                hasPrevious: page.hasPrevious,
+                hasNext: page.hasNext,
+                onPrevious: () => ref
+                    .read(zadaniaControllerProvider.notifier)
+                    .loadList(page: page.number - 1),
+                onNext: () => ref
+                    .read(zadaniaControllerProvider.notifier)
+                    .loadList(page: page.number + 1),
               ),
             ],
           ],
@@ -325,7 +249,8 @@ class _ZadanieTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = item.status;
-    return Card(
+    return ForestListCard(
+      accent: status == null ? null : zadanieStatusColor(status),
       child: ListTile(
         contentPadding: EdgeInsets.symmetric(
           horizontal: compact ? 12 : 16,
@@ -357,14 +282,9 @@ class _ZadanieTile extends StatelessWidget {
         isThreeLine: !compact && item.opis != null,
         trailing: status == null
             ? null
-            : Chip(
-                label: Text(
-                  compact ? _shortStatus(status) : status.label,
-                  style: const TextStyle(fontSize: 12),
-                ),
-                visualDensity: VisualDensity.compact,
-                padding: compact ? EdgeInsets.zero : null,
-                backgroundColor: _statusColor(status).withValues(alpha: 0.15),
+            : StatusPill(
+                label: compact ? _shortStatus(status) : status.label,
+                color: zadanieStatusColor(status),
               ),
         onTap: () => context.push('/zadania/${item.id}'),
       ),
@@ -379,17 +299,6 @@ class _ZadanieTile extends StatelessWidget {
         return 'Zamk.';
       case ZadanieStatus.zarchiwizowane:
         return 'Zarch.';
-    }
-  }
-
-  Color _statusColor(ZadanieStatus status) {
-    switch (status) {
-      case ZadanieStatus.otwarte:
-        return Colors.green;
-      case ZadanieStatus.zamkniete:
-        return Colors.orange;
-      case ZadanieStatus.zarchiwizowane:
-        return Colors.grey;
     }
   }
 }

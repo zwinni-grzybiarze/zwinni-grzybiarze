@@ -13,6 +13,7 @@ import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 class GrzybobranieDetailPage extends ConsumerStatefulWidget {
   const GrzybobranieDetailPage({
@@ -62,22 +63,15 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
     final canManageEvent =
         isAdmin ||
         g?.czlonkowie.any(
-          (member) => member.id == me?.id && member.rola == 'Organizator',
-        ) ==
+              (member) => member.id == me?.id && member.rola == 'Organizator',
+            ) ==
             true;
     final canManageTasks =
         isAdmin || g?.czlonkowie.any((member) => member.id == me?.id) == true;
     final compact = context.isCompact;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: OnlyShroomsTheme.forest,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        toolbarHeight: kToolbarHeight,
+      appBar: ForestAppBar(
         leading: BackButton(onPressed: () => popOrGo(context, '/')),
         title: Text(
           g?.nazwa != null ? 'Grzybobranie „${g!.nazwa}”' : 'Grzybobranie',
@@ -100,11 +94,7 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
         ],
         bottom: TabBar(
           controller: _tabs,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: OnlyShroomsTheme.cream,
-          indicatorWeight: 2,
-          dividerColor: Colors.transparent,
+          indicatorWeight: 2.5,
           labelStyle: TextStyle(
             fontWeight: FontWeight.w600,
             fontSize: compact ? 12 : 14,
@@ -137,44 +127,46 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
       ),
       floatingActionButton: g == null || g.isArchived
           ? null
-          : AnimatedBuilder(
-              animation: _tabs,
-              builder: (context, child) {
-                if (_tabs.index == 1) {
-                  if (!canManageTasks) return const SizedBox.shrink();
-                  return compact
-                      ? FloatingActionButton(
-                          onPressed: () => _addZadanie(g.id),
-                          tooltip: 'Dodaj zadanie',
-                          child: const Icon(Icons.add),
-                        )
-                      : FloatingActionButton.extended(
-                          onPressed: () => _addZadanie(g.id),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Dodaj zadanie'),
-                        );
-                }
-                if (_tabs.index == 2) {
-                  if (!canManageEvent) return const SizedBox.shrink();
-                  return compact
-                      ? FloatingActionButton(
-                          onPressed: () => _addMember(g.id),
-                          tooltip: 'Dodaj członka',
-                          child: const Icon(Icons.person_add),
-                        )
-                      : FloatingActionButton.extended(
-                          onPressed: () => _addMember(g.id),
-                          icon: const Icon(Icons.person_add),
-                          label: const Text('Dodaj członka'),
-                        );
-                }
-                return const SizedBox.shrink();
-              },
+          : ColumnFab(
+              child: AnimatedBuilder(
+                animation: _tabs,
+                builder: (context, child) {
+                  if (_tabs.index == 1) {
+                    if (!canManageTasks) return const SizedBox.shrink();
+                    return compact
+                        ? FloatingActionButton(
+                            onPressed: () => _addZadanie(g.id),
+                            tooltip: 'Dodaj zadanie',
+                            child: const Icon(Icons.add),
+                          )
+                        : FloatingActionButton.extended(
+                            onPressed: () => _addZadanie(g.id),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Dodaj zadanie'),
+                          );
+                  }
+                  if (_tabs.index == 2) {
+                    if (!canManageEvent) return const SizedBox.shrink();
+                    return compact
+                        ? FloatingActionButton(
+                            onPressed: () => _addMember(g.id),
+                            tooltip: 'Dodaj członka',
+                            child: const Icon(Icons.person_add),
+                          )
+                        : FloatingActionButton.extended(
+                            onPressed: () => _addMember(g.id),
+                            icon: const Icon(Icons.person_add),
+                            label: const Text('Dodaj członka'),
+                          );
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
             ),
       body: ctrl.detailLoading
           ? const Center(child: CircularProgressIndicator())
           : g == null
-          ? const Center(child: Text('Nie znaleziono'))
+          ? const EmptyForestMessage('Nie znaleziono')
           : TabBarView(
               controller: _tabs,
               children: [
@@ -343,64 +335,38 @@ class _OverviewTab extends ConsumerWidget {
 
     return AdaptivePage(
       child: SingleChildScrollView(
-        child: Container(
-          padding: context.pagePadding,
-          decoration: BoxDecoration(
-            color: OnlyShroomsTheme.detailPanelBackground,
-            borderRadius: BorderRadius.circular(16),
-          ),
+        child: PaperPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (compact) ...[
-                _stackRow('Status', g.status?.label ?? '—'),
-                _stackRow('Lokalizacja', g.lokalizacja ?? '—'),
-                _stackRow('Okres', '${g.dataOd ?? '?'} → ${g.dataDo ?? '?'}'),
-              ] else ...[
-                _row('Status', g.status?.label ?? '—'),
-                _row('Lokalizacja', g.lokalizacja ?? '—'),
-                _row('Okres', '${g.dataOd ?? '?'} → ${g.dataDo ?? '?'}'),
-              ],
-              const SizedBox(height: 12),
+              DetailMeta(
+                label: 'Status',
+                value: g.status?.label ?? '—',
+                stacked: compact,
+                trailing: g.status == null
+                    ? null
+                    : StatusPill(
+                        label: g.status!.label,
+                        color: grzybobranieStatusColor(g.status!),
+                      ),
+              ),
+              DetailMeta(
+                label: 'Lokalizacja',
+                value: g.lokalizacja ?? '—',
+                stacked: compact,
+              ),
+              DetailMeta(
+                label: 'Okres',
+                value: '${g.dataOd ?? '?'} → ${g.dataDo ?? '?'}',
+                stacked: compact,
+              ),
+              const SizedBox(height: 8),
               Text('Opis', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),
               Text(g.opis?.isNotEmpty == true ? g.opis! : 'Brak opisu'),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _row(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              label,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          Expanded(child: Text(value)),
-        ],
-      ),
-    );
-  }
-
-  Widget _stackRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 2),
-          Text(value),
-        ],
       ),
     );
   }
@@ -489,7 +455,11 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Nie udało się wczytać zadań: $_error'),
+                        Text(
+                          'Nie udało się wczytać zadań: $_error',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: OnlyShroomsTheme.cream),
+                        ),
                         const SizedBox(height: 8),
                         OutlinedButton(
                           onPressed: _loadZadania,
@@ -499,12 +469,7 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                     ),
                   )
                 : _zadania.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Brak zadań',
-                      style: TextStyle(color: OnlyShroomsTheme.cream),
-                    ),
-                  )
+                ? const EmptyForestMessage('Brak zadań')
                 : ListView.separated(
                     padding: context.pagePadding.copyWith(
                       top: context.isCompact ? 12 : 16,
@@ -514,12 +479,14 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                         const SizedBox(height: 6),
                     itemBuilder: (context, index) {
                       final zadanie = _zadania[index];
-                      return Card(
+                      final status = zadanie.status;
+                      return ForestListCard(
+                        accent: status == null
+                            ? null
+                            : zadanieStatusColor(status),
                         child: ListTile(
                           title: Text(zadanie.nazwa),
-                          subtitle: Text(
-                            zadanie.status?.label ?? 'Bez statusu',
-                          ),
+                          subtitle: Text(status?.label ?? 'Bez statusu'),
                           trailing: canManageTasks
                               ? Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -621,25 +588,25 @@ class _MembersTab extends ConsumerWidget {
     return AdaptivePage(
       padding: EdgeInsets.zero,
       child: members.isEmpty
-          ? const Center(
-              child: Text(
-                'Brak członków',
-                style: TextStyle(color: OnlyShroomsTheme.cream),
-              ),
-            )
+          ? const EmptyForestMessage('Brak członków')
           : ListView.separated(
               padding: context.pagePadding,
               itemCount: members.length,
               separatorBuilder: (context, index) => const SizedBox(height: 6),
               itemBuilder: (context, i) {
                 final m = members[i];
-                return Card(
+                return ForestListCard(
+                  accent: m.rola == 'Organizator'
+                      ? OnlyShroomsTheme.leaf
+                      : OnlyShroomsTheme.moss,
                   child: ListTile(
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: compact ? 12 : 16,
                       vertical: 4,
                     ),
                     leading: CircleAvatar(
+                      backgroundColor: OnlyShroomsTheme.moss,
+                      foregroundColor: OnlyShroomsTheme.cream,
                       child: Text(m.imie.isNotEmpty ? m.imie[0] : '?'),
                     ),
                     title: Text(m.displayName),

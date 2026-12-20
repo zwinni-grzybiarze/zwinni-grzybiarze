@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:onlyshrooms/app_theme.dart';
+import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/features/chat/chat_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key, required this.navigationShell});
@@ -59,88 +60,17 @@ class _MainShellState extends ConsumerState<MainShell> {
     final hasUnread = chat.hasUnread;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: OnlyShroomsTheme.forest,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        toolbarHeight: kToolbarHeight,
-        title: Semantics(
-          button: true,
-          label: 'Strona główna',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(4),
-            onTap: () => context.go('/'),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 4),
-              child: Text('OnlyShrooms'),
-            ),
-          ),
+      appBar: ForestAppBar(
+        title: BrandLockup(
+          compact: context.isCompact,
+          onTap: () => context.go('/'),
         ),
       ),
       body: widget.navigationShell,
-      bottomNavigationBar: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: OnlyShroomsTheme.forest,
-          indicatorColor: OnlyShroomsTheme.moss,
-          overlayColor: const WidgetStatePropertyAll(Color(0x22FFFFFF)),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-            return TextStyle(
-              color: selected
-                  ? OnlyShroomsTheme.cream
-                  : OnlyShroomsTheme.cream.withValues(alpha: 0.75),
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            );
-          }),
-          iconTheme: WidgetStateProperty.resolveWith((states) {
-            final selected = states.contains(WidgetState.selected);
-            return IconThemeData(
-              color: selected
-                  ? OnlyShroomsTheme.cream
-                  : OnlyShroomsTheme.cream.withValues(alpha: 0.75),
-            );
-          }),
-        ),
-        child: NavigationBar(
-          selectedIndex: widget.navigationShell.currentIndex,
-          onDestinationSelected: _onDestinationSelected,
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.forest_outlined),
-              selectedIcon: Icon(Icons.forest),
-              label: 'Grzybobrania',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.task_alt_outlined),
-              selectedIcon: Icon(Icons.task_alt),
-              label: 'Zadania',
-            ),
-            NavigationDestination(
-              icon: Badge(
-                isLabelVisible: hasUnread,
-                smallSize: 10,
-                backgroundColor: OnlyShroomsTheme.inactiveFilterBackground,
-                child: const Icon(Icons.chat_bubble_outline),
-              ),
-              selectedIcon: Badge(
-                isLabelVisible: hasUnread,
-                smallSize: 10,
-                backgroundColor: OnlyShroomsTheme.inactiveFilterBackground,
-                child: const Icon(Icons.chat_bubble),
-              ),
-              label: 'Chat',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
-              label: 'Profil',
-            ),
-          ],
-        ),
+      bottomNavigationBar: ForestNavBar(
+        selectedIndex: widget.navigationShell.currentIndex,
+        onDestinationSelected: _onDestinationSelected,
+        hasUnread: hasUnread,
       ),
     );
   }

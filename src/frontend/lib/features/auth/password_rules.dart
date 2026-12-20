@@ -16,8 +16,10 @@ class PasswordRules {
 
   static bool meetsLength(String password) =>
       password.length >= minLength && password.length <= maxLength;
-  static bool hasUppercase(String password) => RegExp(r'[A-Z]').hasMatch(password);
-  static bool hasLowercase(String password) => RegExp(r'[a-z]').hasMatch(password);
+  static bool hasUppercase(String password) =>
+      RegExp(r'[A-Z]').hasMatch(password);
+  static bool hasLowercase(String password) =>
+      RegExp(r'[a-z]').hasMatch(password);
   static bool hasDigit(String password) => RegExp(r'[0-9]').hasMatch(password);
   static bool hasSpecial(String password) =>
       RegExp(r'[^A-Za-z0-9]').hasMatch(password);
@@ -31,10 +33,7 @@ class PasswordRules {
       hasDigit(password) &&
       hasSpecial(password);
 
-  static List<PasswordRuleCheck> checklist(
-    String password, {
-    String? confirm,
-  }) {
+  static List<PasswordRuleCheck> checklist(String password, {String? confirm}) {
     final items = <PasswordRuleCheck>[
       PasswordRuleCheck(
         label: password.length > maxLength
@@ -46,14 +45,8 @@ class PasswordRules {
         label: 'Wielka litera (A–Z)',
         ok: hasUppercase(password),
       ),
-      PasswordRuleCheck(
-        label: 'Mała litera (a–z)',
-        ok: hasLowercase(password),
-      ),
-      PasswordRuleCheck(
-        label: 'Cyfra (0–9)',
-        ok: hasDigit(password),
-      ),
+      PasswordRuleCheck(label: 'Mała litera (a–z)', ok: hasLowercase(password)),
+      PasswordRuleCheck(label: 'Cyfra (0–9)', ok: hasDigit(password)),
       PasswordRuleCheck(
         label: 'Znak specjalny (!@#…)',
         ok: hasSpecial(password),

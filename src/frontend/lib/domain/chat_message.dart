@@ -19,11 +19,12 @@ class ChatMessage {
   final DateTime sentAt;
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
-    final id = (json['chatMessageId'] ??
-            json['ChatMessageId'] ??
-            json['id'] ??
-            json['Id'])
-        .toString();
+    final id =
+        (json['chatMessageId'] ??
+                json['ChatMessageId'] ??
+                json['id'] ??
+                json['Id'])
+            .toString();
     final sentAtRaw = json['sentAt'] ?? json['SentAt'];
     final sentAt = sentAtRaw is DateTime
         ? sentAtRaw.toUtc()
@@ -31,8 +32,8 @@ class ChatMessage {
 
     return ChatMessage(
       id: id,
-      roomId: (json['roomId'] ?? json['RoomId'])?.toString() ??
-          kGlobalChatRoomId,
+      roomId:
+          (json['roomId'] ?? json['RoomId'])?.toString() ?? kGlobalChatRoomId,
       senderId: (json['senderId'] ?? json['SenderId'])?.toString() ?? '',
       senderName: (json['senderName'] ?? json['SenderName'])?.toString() ?? '',
       body: (json['body'] ?? json['Body'])?.toString() ?? '',
@@ -41,11 +42,11 @@ class ChatMessage {
   }
 
   Map<String, dynamic> toJson() => {
-        'chatMessageId': id,
-        'roomId': roomId,
-        'senderId': senderId,
-        'senderName': senderName,
-        'body': body,
-        'sentAt': sentAt.toUtc().toIso8601String(),
-      };
+    'chatMessageId': id,
+    'roomId': roomId,
+    'senderId': senderId,
+    'senderName': senderName,
+    'body': body,
+    'sentAt': sentAt.toUtc().toIso8601String(),
+  };
 }

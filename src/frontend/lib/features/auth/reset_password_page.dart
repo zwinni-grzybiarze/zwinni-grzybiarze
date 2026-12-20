@@ -6,6 +6,7 @@ import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/auth/auth_text_field.dart';
 import 'package:onlyshrooms/features/auth/password_checklist.dart';
 import 'package:onlyshrooms/features/auth/password_rules.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 class ResetPasswordPage extends ConsumerStatefulWidget {
   const ResetPasswordPage({super.key, required this.token});
@@ -60,10 +61,9 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
     }
 
     try {
-      await ref.read(authControllerProvider.notifier).resetPassword(
-            token: token,
-            newPassword: _password.text,
-          );
+      await ref
+          .read(authControllerProvider.notifier)
+          .resetPassword(token: token, newPassword: _password.text);
       if (!mounted) return;
       setState(() {
         _success = 'Hasło zmienione. Możesz się zalogować.';
@@ -89,68 +89,70 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
             constraints: const BoxConstraints(maxWidth: 420),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Nowe hasło',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          color: cream,
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                  const SizedBox(height: 24),
-                  AuthTextField(
-                    controller: _password,
-                    label: PasswordRules.hint,
-                    obscureText: true,
-                  ),
-                  const SizedBox(height: 16),
-                  AuthTextField(
-                    controller: _confirm,
-                    label: 'Powtórz hasło',
-                    obscureText: true,
-                    onSubmitted: (_) => _submit(),
-                  ),
-                  PasswordChecklist(
-                    password: _password.text,
-                    confirm: _confirm.text,
-                  ),
-                  const SizedBox(height: 16),
-                  if (_error != null)
+              child: AuthGlassCard(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(child: BrandMark(size: 32)),
+                    const SizedBox(height: 12),
                     Text(
-                      _error!,
+                      'Nowe hasło',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.orange.shade200),
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(color: cream, fontWeight: FontWeight.w700),
                     ),
-                  if (_success != null)
-                    Text(
-                      _success!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: cream),
+                    const SizedBox(height: 24),
+                    AuthTextField(
+                      controller: _password,
+                      label: PasswordRules.hint,
+                      obscureText: true,
                     ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: auth.busy || _success != null ? null : _submit,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: OnlyShroomsTheme.moss,
-                      foregroundColor: cream,
+                    const SizedBox(height: 16),
+                    AuthTextField(
+                      controller: _confirm,
+                      label: 'Powtórz hasło',
+                      obscureText: true,
+                      onSubmitted: (_) => _submit(),
                     ),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 14),
-                      child: Text('Zapisz hasło'),
+                    PasswordChecklist(
+                      password: _password.text,
+                      confirm: _confirm.text,
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () => context.go('/login'),
-                    child: Text(
-                      'Wróć do logowania',
-                      style: TextStyle(color: cream.withValues(alpha: 0.85)),
+                    const SizedBox(height: 16),
+                    if (_error != null)
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: OnlyShroomsTheme.amber),
+                      ),
+                    if (_success != null)
+                      Text(
+                        _success!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: cream),
+                      ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: auth.busy || _success != null ? null : _submit,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: OnlyShroomsTheme.moss,
+                        foregroundColor: cream,
+                      ),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 14),
+                        child: Text('Zapisz hasło'),
+                      ),
                     ),
-                  ),
-                ],
+                    TextButton(
+                      onPressed: () => context.go('/login'),
+                      child: Text(
+                        'Wróć do logowania',
+                        style: TextStyle(color: cream.withValues(alpha: 0.85)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

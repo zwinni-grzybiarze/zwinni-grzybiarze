@@ -35,23 +35,22 @@ final zadaniaControllerProvider = ChangeNotifierProvider<ZadaniaController>((
   );
   // Select a value type: ChangeNotifier listen gets the same instance for
   // previous/next, so ready/user transitions would otherwise be invisible.
-  ref.listen(
-    authControllerProvider.select((a) => (a.ready, a.user?.id)),
-    (previous, next) {
-      final ready = next.$1;
-      final userId = next.$2;
-      if (ready &&
-          userId != null &&
-          userId != 'pending' &&
-          (previous?.$1 != true || previous?.$2 != userId)) {
-        unawaited(controller.loadList(page: 0));
-        unawaited(controller.startAssignmentWatch(userId));
-      } else if (userId == null || userId == 'pending') {
-        unawaited(controller.stopAssignmentWatch());
-      }
-    },
-    fireImmediately: true,
-  );
+  ref.listen(authControllerProvider.select((a) => (a.ready, a.user?.id)), (
+    previous,
+    next,
+  ) {
+    final ready = next.$1;
+    final userId = next.$2;
+    if (ready &&
+        userId != null &&
+        userId != 'pending' &&
+        (previous?.$1 != true || previous?.$2 != userId)) {
+      unawaited(controller.loadList(page: 0));
+      unawaited(controller.startAssignmentWatch(userId));
+    } else if (userId == null || userId == 'pending') {
+      unawaited(controller.stopAssignmentWatch());
+    }
+  }, fireImmediately: true);
   ref.onDispose(() => unawaited(controller.stopAssignmentWatch()));
   return controller;
 });

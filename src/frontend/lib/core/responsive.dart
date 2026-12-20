@@ -46,6 +46,25 @@ extension ResponsiveContext on BuildContext {
 
   /// Form pages stay a bit narrower for readability.
   double get formMaxWidth => isCompact ? double.infinity : 640;
+
+  /// Extra end inset so FABs sit on the content column, not the monitor edge.
+  double get fabColumnInset {
+    if (isCompact) return 0;
+    final gutter = (screenWidth - contentMaxWidth) / 2;
+    return gutter > 0 ? gutter : 0;
+  }
+
+  /// Chat stays readable on 16:9 without changing the composer layout.
+  double get chatMaxWidth {
+    switch (sizeClass) {
+      case AppSizeClass.compact:
+        return double.infinity;
+      case AppSizeClass.medium:
+        return 720;
+      case AppSizeClass.expanded:
+        return 800;
+    }
+  }
 }
 
 /// Centers content and caps width on larger screens.
@@ -76,9 +95,7 @@ class AdaptivePage extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: SizedBox(
             width: width,
-            height: constraints.hasBoundedHeight
-                ? constraints.maxHeight
-                : null,
+            height: constraints.hasBoundedHeight ? constraints.maxHeight : null,
             child: Padding(
               padding: padding ?? context.pagePadding,
               child: child,

@@ -33,7 +33,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       if (!current.ready) return null;
 
       final matched = state.matchedLocation;
-      final isPublicAuth = matched == '/login' ||
+      final isPublicAuth =
+          matched == '/login' ||
           matched == '/register' ||
           matched == '/auth/callback' ||
           matched == '/auth/confirmed' ||
@@ -77,9 +78,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/auth/callback',
         pageBuilder: (context, state) => authTransitionPage(
           state: state,
-          child: AuthCallbackPage(
-            code: state.uri.queryParameters['code'],
-          ),
+          child: AuthCallbackPage(code: state.uri.queryParameters['code']),
         ),
       ),
       GoRoute(
@@ -100,9 +99,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/auth/reset-password',
         pageBuilder: (context, state) => authTransitionPage(
           state: state,
-          child: ResetPasswordPage(
-            token: state.uri.queryParameters['token'],
-          ),
+          child: ResetPasswordPage(token: state.uri.queryParameters['token']),
         ),
       ),
 
@@ -146,26 +143,20 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/uzytkownicy',
-        pageBuilder: (context, state) => noTransitionPage(
-          state: state,
-          child: const UsersListPage(),
-        ),
+        pageBuilder: (context, state) =>
+            noTransitionPage(state: state, child: const UsersListPage()),
       ),
       GoRoute(
         path: '/uzytkownicy/:id',
         pageBuilder: (context, state) => noTransitionPage(
           state: state,
-          child: UserProfilePage(
-            userId: state.pathParameters['id']!,
-          ),
+          child: UserProfilePage(userId: state.pathParameters['id']!),
         ),
       ),
       GoRoute(
         path: '/grzybobrania/new',
-        pageBuilder: (context, state) => noTransitionPage(
-          state: state,
-          child: const GrzybobranieEditPage(),
-        ),
+        pageBuilder: (context, state) =>
+            noTransitionPage(state: state, child: const GrzybobranieEditPage()),
       ),
       GoRoute(
         path: '/grzybobrania/:id',
@@ -217,8 +208,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
     ],
-    errorBuilder: (context, state) => Scaffold(
-      body: Center(child: Text('Nie znaleziono: ${state.error}')),
-    ),
+    errorBuilder: (context, state) =>
+        Scaffold(body: Center(child: Text('Nie znaleziono: ${state.error}'))),
   );
 });

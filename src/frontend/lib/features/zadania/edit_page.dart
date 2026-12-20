@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybobranie.dart';
@@ -12,6 +11,7 @@ import 'package:onlyshrooms/domain/status.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
 import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 class ZadanieEditPage extends ConsumerStatefulWidget {
   const ZadanieEditPage({
@@ -179,14 +179,7 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
     final compact = context.isCompact;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: OnlyShroomsTheme.forest,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        toolbarHeight: kToolbarHeight,
+      appBar: ForestAppBar(
         leading: BackButton(
           onPressed: () {
             if (widget.isNew) {
@@ -218,12 +211,7 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
           : AdaptivePage(
               maxWidth: context.formMaxWidth,
               child: SingleChildScrollView(
-                child: Container(
-                  padding: context.pagePadding,
-                  decoration: BoxDecoration(
-                    color: OnlyShroomsTheme.detailPanelBackground,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                child: PaperPanel(
                   child: Form(
                     key: _formKey,
                     child: Column(

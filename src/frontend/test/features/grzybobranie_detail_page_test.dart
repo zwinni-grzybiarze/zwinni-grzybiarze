@@ -58,39 +58,38 @@ void main() {
     },
   );
 
-  testWidgets(
-    'regular member cannot edit grzybobranie or manage members',
-    (tester) async {
-      const member = Grzybiarz(
-        id: '8',
-        imie: 'Jan',
-        nazwisko: 'Grzyb',
-        rola: 'Uzytkownik',
-      );
-      final dio = _createDio();
+  testWidgets('regular member cannot edit grzybobranie or manage members', (
+    tester,
+  ) async {
+    const member = Grzybiarz(
+      id: '8',
+      imie: 'Jan',
+      nazwisko: 'Grzyb',
+      rola: 'Uzytkownik',
+    );
+    final dio = _createDio();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _overrides(dio, member),
-          child: const MaterialApp(home: GrzybobranieDetailPage(id: '1')),
-        ),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(dio, member),
+        child: const MaterialApp(home: GrzybobranieDetailPage(id: '1')),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Edytuj'), findsNothing);
-      expect(find.byTooltip('Usuń'), findsNothing);
+    expect(find.byTooltip('Edytuj'), findsNothing);
+    expect(find.byTooltip('Usuń'), findsNothing);
 
-      await tester.tap(find.text('Zadania'));
-      await tester.pumpAndSettle();
-      expect(find.text('Dodaj zadanie'), findsOneWidget);
-      expect(find.byTooltip('Edytuj zadanie'), findsOneWidget);
+    await tester.tap(find.text('Zadania'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dodaj zadanie'), findsOneWidget);
+    expect(find.byTooltip('Edytuj zadanie'), findsOneWidget);
 
-      await tester.tap(find.text('Członkowie'));
-      await tester.pumpAndSettle();
-      expect(find.text('Dodaj członka'), findsNothing);
-      expect(find.byIcon(Icons.more_vert), findsNothing);
-    },
-  );
+    await tester.tap(find.text('Członkowie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dodaj członka'), findsNothing);
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+  });
 
   testWidgets('admin can edit task from unjoined grzybobranie', (tester) async {
     const admin = Grzybiarz(

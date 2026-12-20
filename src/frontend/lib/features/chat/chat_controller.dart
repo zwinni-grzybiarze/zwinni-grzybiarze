@@ -37,19 +37,21 @@ final chatHubClientProvider = Provider.autoDispose<ChatHubClient>((ref) {
 /// person reconnects the hub with the correct senderId.
 final chatControllerProvider =
     ChangeNotifierProvider.autoDispose<ChatController>((ref) {
-  final userId = ref.watch(authControllerProvider.select((a) => a.user?.id));
-  final controller = ChatController(
-    repository: ref.watch(chatRepositoryProvider),
-    hub: ref.watch(chatHubClientProvider),
-    auth: ref.read(authControllerProvider),
-    roomId: kGlobalChatRoomId,
-  );
-  if (userId != null && userId != 'pending') {
-    unawaited(controller.start());
-  }
-  ref.onDispose(controller.dispose);
-  return controller;
-});
+      final userId = ref.watch(
+        authControllerProvider.select((a) => a.user?.id),
+      );
+      final controller = ChatController(
+        repository: ref.watch(chatRepositoryProvider),
+        hub: ref.watch(chatHubClientProvider),
+        auth: ref.read(authControllerProvider),
+        roomId: kGlobalChatRoomId,
+      );
+      if (userId != null && userId != 'pending') {
+        unawaited(controller.start());
+      }
+      ref.onDispose(controller.dispose);
+      return controller;
+    });
 
 class ChatController extends ChangeNotifier {
   ChatController({
@@ -57,9 +59,9 @@ class ChatController extends ChangeNotifier {
     required ChatHubClient hub,
     required AuthController auth,
     required this.roomId,
-  })  : _repository = repository,
-        _hub = hub,
-        _auth = auth;
+  }) : _repository = repository,
+       _hub = hub,
+       _auth = auth;
 
   final ChatRepository _repository;
   final ChatHubClient _hub;
@@ -95,9 +97,7 @@ class ChatController extends ChangeNotifier {
     final cutoff = _lastReadAt;
     if (cutoff == null || messages.isEmpty) return false;
     return messages.any(
-      (m) =>
-          m.sentAt.isAfter(cutoff) &&
-          (uid == null || m.senderId != uid),
+      (m) => m.sentAt.isAfter(cutoff) && (uid == null || m.senderId != uid),
     );
   }
 
@@ -192,9 +192,7 @@ class ChatController extends ChangeNotifier {
     if (_disposed) return;
     final latest = messages.isEmpty
         ? DateTime.now().toUtc()
-        : messages.map((m) => m.sentAt).reduce(
-              (a, b) => a.isAfter(b) ? a : b,
-            );
+        : messages.map((m) => m.sentAt).reduce((a, b) => a.isAfter(b) ? a : b);
     if (_lastReadAt != null && !latest.isAfter(_lastReadAt!)) {
       _notify();
       return;

@@ -39,8 +39,9 @@ class HttpGrzybobranieRepository implements GrzybobranieRepository {
   @override
   Future<Grzybobranie?> getById(String id) async {
     try {
-      final response =
-          await _dio.get<Map<String, dynamic>>('/api/grzybobrania/$id');
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/grzybobrania/$id',
+      );
       final data = response.data;
       if (data == null) return null;
       return Grzybobranie.fromJson(data);
@@ -108,15 +109,14 @@ class HttpGrzybobranieRepository implements GrzybobranieRepository {
 
   @override
   Future<void> deleteZadanie(String zadanieId) async {
-    final response = await _dio.get<Map<String, dynamic>>('/api/zadania/$zadanieId');
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/zadania/$zadanieId',
+    );
     final current = response.data;
     if (current == null) return;
     await _dio.put(
       '/api/zadania/$zadanieId',
-      data: {
-        ...current,
-        'status': 'Zarchiwizowane',
-      },
+      data: {...current, 'status': 'Zarchiwizowane'},
     );
   }
 
@@ -132,18 +132,23 @@ class HttpGrzybobranieRepository implements GrzybobranieRepository {
   }
 
   @override
-  Future<void> addCzlonnek(String grzybobranieId, Grzybiarz member, {required String rola}) async {
+  Future<void> addCzlonnek(
+    String grzybobranieId,
+    Grzybiarz member, {
+    required String rola,
+  }) async {
     await _dio.post(
       '/api/grzybobrania/$grzybobranieId/members',
-      data: {
-        'grzybiarzId': int.parse(member.id),
-        'rola': rola,
-      },
+      data: {'grzybiarzId': int.parse(member.id), 'rola': rola},
     );
   }
 
   @override
-  Future<void> updateCzlonnekRole(String grzybobranieId, String grzybiarzId, {required String rola}) async {
+  Future<void> updateCzlonnekRole(
+    String grzybobranieId,
+    String grzybiarzId, {
+    required String rola,
+  }) async {
     await _dio.put(
       '/api/grzybobrania/$grzybobranieId/members/$grzybiarzId/role',
       data: {'rola': rola},
@@ -152,8 +157,6 @@ class HttpGrzybobranieRepository implements GrzybobranieRepository {
 
   @override
   Future<void> removeCzlonnek(String grzybobranieId, String grzybiarzId) async {
-    await _dio.delete(
-      '/api/grzybobrania/$grzybobranieId/members/$grzybiarzId',
-    );
+    await _dio.delete('/api/grzybobrania/$grzybobranieId/members/$grzybiarzId');
   }
 }

@@ -4,6 +4,9 @@
 # cloudflared (network `proxy`) → HTTP → onlyshrooms:8080
 # Host loopback check: http://127.0.0.1:18080/build-info.json
 #
+# Seed admin (host):
+#   docker compose -p onlyshrooms -f compose.live.yml --profile admin-seed run --rm admin-seed
+#
 # Local: docker compose up  (compose.yml)
 
 services:
@@ -21,6 +24,22 @@ services:
     networks:
       - proxy
     restart: unless-stopped
+
+  admin-seed:
+    image: python:3.13-alpine
+    profiles:
+      - admin-seed
+    env_file:
+      - .env
+    environment:
+      ADMIN_SEED_EMAIL: ${ADMIN_SEED_EMAIL:-}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-}
+      ADMIN_SEED_FIRST_NAME: ${ADMIN_SEED_FIRST_NAME:-Development}
+      ADMIN_SEED_LAST_NAME: ${ADMIN_SEED_LAST_NAME:-Admin}
+    volumes:
+      - onlyshrooms-data:/data
+      - ./scripts/seed-admin.py:/seed-admin.py:ro
+    entrypoint: ["python", "/seed-admin.py"]
 
 volumes:
   onlyshrooms-data:

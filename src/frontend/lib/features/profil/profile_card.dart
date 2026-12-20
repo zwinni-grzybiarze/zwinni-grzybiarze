@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 /// Framed translucent container for user profile views.
 class ProfileCard extends StatelessWidget {
@@ -12,18 +13,14 @@ class ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
-        decoration: BoxDecoration(
-          color: OnlyShroomsTheme.bark.withValues(alpha: 0.48),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: OnlyShroomsTheme.cream.withValues(alpha: 0.35),
-            width: 1.25,
-          ),
+      child: ForestGlass(
+        borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusLg),
+        border: Border.all(
+          color: OnlyShroomsTheme.cream.withValues(alpha: 0.28),
         ),
-        child: child,
+        fill: OnlyShroomsTheme.bark.withValues(alpha: 0.46),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+        child: SizedBox(width: double.infinity, child: child),
       ),
     );
   }
@@ -54,7 +51,9 @@ class UserRoleBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isAdmin ? Icons.admin_panel_settings_outlined : Icons.person_outline,
+            isAdmin
+                ? Icons.admin_panel_settings_outlined
+                : Icons.person_outline,
             size: 16,
             color: cream,
           ),

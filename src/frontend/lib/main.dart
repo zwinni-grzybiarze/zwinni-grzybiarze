@@ -6,9 +6,5 @@ import 'package:onlyshrooms/app.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   setUrlStrategy(const HashUrlStrategy());
-  runApp(
-    const ProviderScope(
-      child: OnlyShroomsApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: OnlyShroomsApp()));
 }

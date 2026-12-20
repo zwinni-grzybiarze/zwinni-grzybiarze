@@ -7,6 +7,7 @@ import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/profil/delete_user_action.dart';
 import 'package:onlyshrooms/features/profil/profile_card.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 final _userProfileProvider = FutureProvider.autoDispose
     .family<Grzybiarz, String>((ref, id) {
@@ -40,13 +41,7 @@ class UserProfilePage extends ConsumerWidget {
     final loadedUser = async.valueOrNull;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: OnlyShroomsTheme.forest,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
+      appBar: ForestAppBar(
         leading: BackButton(onPressed: () => popOrGo(context, '/uzytkownicy')),
         title: const Text('Profil'),
         actions: [
@@ -62,16 +57,8 @@ class UserProfilePage extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(color: OnlyShroomsTheme.cream),
         ),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'Nie udało się wczytać profilu: $e',
-              style: TextStyle(color: cream),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
+        error: (e, _) =>
+            EmptyForestMessage('Nie udało się wczytać profilu: $e'),
         data: (user) {
           final email = isSelf ? (me?.email ?? user.email) : null;
           final effectiveRole = isSelf ? (me?.rola ?? user.rola) : user.rola;
@@ -99,10 +86,7 @@ class UserProfilePage extends ConsumerWidget {
                       user.displayName,
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            color: cream,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          ?.copyWith(color: cream, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 10),
                     UserRoleBadge(rola: effectiveRole),

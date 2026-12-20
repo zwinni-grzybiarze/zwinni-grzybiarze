@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
@@ -9,6 +8,7 @@ import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
 import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 class ZadanieDetailPage extends ConsumerStatefulWidget {
   const ZadanieDetailPage({super.key, required this.id, this.returnToPath});
@@ -89,14 +89,7 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
     final z = ctrl.selected;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: OnlyShroomsTheme.forest,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        toolbarHeight: kToolbarHeight,
+      appBar: ForestAppBar(
         leading: BackButton(
           onPressed: () => popOrGo(context, widget.returnToPath ?? '/zadania'),
         ),
@@ -126,7 +119,7 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
       body: ctrl.detailLoading
           ? const Center(child: CircularProgressIndicator())
           : z == null
-          ? const Center(child: Text('Nie znaleziono'))
+          ? const EmptyForestMessage('Nie znaleziono')
           : _OverviewTab(
               itemId: z.id,
               grzybobranieName: _grzybobranieName,
@@ -176,27 +169,37 @@ class _OverviewTab extends ConsumerWidget {
 
     return AdaptivePage(
       child: SingleChildScrollView(
-        child: Container(
-          padding: context.pagePadding,
-          decoration: BoxDecoration(
-            color: OnlyShroomsTheme.detailPanelBackground,
-            borderRadius: BorderRadius.circular(16),
-          ),
+        child: PaperPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (compact) ...[
-                _stackRow('Status', z.status?.label ?? '—'),
-                _stackRow('Grzybobranie', grzybobranie),
-                _stackRow('Utworzone przez', createdBy),
-                _stackRow('Przypisane do', assignedTo),
-              ] else ...[
-                _row('Status', z.status?.label ?? '—'),
-                _row('Grzybobranie', grzybobranie),
-                _row('Utworzone przez', createdBy),
-                _row('Przypisane do', assignedTo),
-              ],
-              const SizedBox(height: 12),
+              DetailMeta(
+                label: 'Status',
+                value: z.status?.label ?? '—',
+                stacked: compact,
+                trailing: z.status == null
+                    ? null
+                    : StatusPill(
+                        label: z.status!.label,
+                        color: zadanieStatusColor(z.status!),
+                      ),
+              ),
+              DetailMeta(
+                label: 'Grzybobranie',
+                value: grzybobranie,
+                stacked: compact,
+              ),
+              DetailMeta(
+                label: 'Utworzone przez',
+                value: createdBy,
+                stacked: compact,
+              ),
+              DetailMeta(
+                label: 'Przypisane do',
+                value: assignedTo,
+                stacked: compact,
+              ),
+              const SizedBox(height: 8),
               Text('Opis', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),
               Text(z.opis?.isNotEmpty == true ? z.opis! : 'Brak opisu'),
@@ -215,38 +218,5 @@ class _OverviewTab extends ConsumerWidget {
     return grzybiarzeError == null
         ? 'id: $id'
         : 'id: $id (nie udało się wczytać nazwy)';
-  }
-
-  Widget _row(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              label,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          Expanded(child: Text(value)),
-        ],
-      ),
-    );
-  }
-
-  Widget _stackRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 2),
-          Text(value),
-        ],
-      ),
-    );
   }
 }

@@ -7,6 +7,7 @@ Shared conventions for humans and agents (any IDE). Keep UI, routing, and featur
 | Concern | File |
 |---------|------|
 | Theme tokens | `lib/app_theme.dart` |
+| Shared glass / paper chrome | `lib/ui/forest_chrome.dart` |
 | Root chrome / background | `lib/app.dart` |
 | Routes / auth redirects | `lib/app_router.dart` |
 | Transitions / `popOrGo` | `lib/core/navigation.dart` |
@@ -108,10 +109,11 @@ When adding a route: update `app_router.dart`, this table, and match transition 
 
 ## Shell & page chrome
 
-- Root (`app.dart`): full-bleed `assets/images/app_background.png` + `Color(0x66000000)`. Scaffolds stay **transparent**.
-- **MainShell AppBar**: `forest`, white foreground, flat (`elevation` / `scrolledUnderElevation` / tint / shadow off). Title = tappable `OnlyShrooms`.
-- **NavigationBar**: forest bg, moss indicator, cream icons/labels (selected full, unselected ~0.75α). Outlined vs filled icons per destination. Chat may show unread `Badge` with `inactiveFilterBackground`.
-- Overlay pages: same flat forest AppBar; `BackButton` + `popOrGo`; actions (edit/delete) as `IconButton`s; optional `TabBar` with cream indicator and white labels (compact: icon+text; wide: text).
+- Root (`app.dart`): full-bleed `assets/images/app_background.png` + lighter scrim + forest vignette. Scaffolds stay **transparent**.
+- Shared chrome lives in `lib/ui/forest_chrome.dart` (`ForestGlass`, `ForestAppBar`, `ForestNavBar`, `BrandLockup`, `PaperPanel`, `AuthGlassCard`).
+- **MainShell AppBar**: frosted forest glass, cream hairline, tappable `BrandLockup` (mark + `OnlyShrooms`).
+- **NavigationBar**: same four destinations inside a full-width glass bar. On `medium`/`expanded`, destinations cluster in a 560px center group. Chat may show unread `Badge` with `inactiveFilterBackground`.
+- Overlay pages: same `ForestAppBar`; `BackButton` + `popOrGo`; actions (edit/delete) as `IconButton`s; optional `TabBar` with cream indicator (compact: icon+text; wide: text).
 
 ---
 
@@ -121,14 +123,16 @@ When adding a route: update `app_router.dart`, this table, and match transition 
 
 | Token | Hex | Role |
 |-------|-----|------|
-| `forest` | `#1B4332` | AppBar, NavigationBar |
+| `forest` | `#1B4332` | Glass bars |
 | `moss` | `#2D6A4F` | Primary / FAB / indicator / CTAs |
-| `leaf` | `#40916C` | Secondary |
+| `leaf` | `#40916C` | Secondary / w toku |
 | `cream` | `#F0EAD2` | Text/icons on dark chrome; tab indicator |
+| `paper` | `#F6F1E4` | Cards, fields, dialogs |
 | `bark` | `#081C15` | Text on light fills |
-| `inactiveFilterBackground` | `#F4D8B8` | Unselected chips / unread badge |
-| `detailPanelBackground` | `#EBFFFFFF` | Form/detail panels |
-| `detailBarBackground` | `#662D6A4F` | Translucent moss bars |
+| `mist` / `amber` | `#74C69D` / `#D4A373` | Status pills |
+| `inactiveFilterBackground` | `#F4D8B8` | Unread badge |
+| `detailPanelBackground` | paper @ 0.95 | Form/detail panels |
+| `glassFill` | forest @ 0.72 | Frosted bars |
 
 Do not invent brand colors in widgets. Extend `OnlyShroomsTheme.light()` for shared component themes.
 
@@ -136,23 +140,27 @@ Do not invent brand colors in widgets. Extend `OnlyShroomsTheme.light()` for sha
 
 - Page bodies: `AdaptivePage` (or `pagePadding` / `contentMaxWidth` / `formMaxWidth`).
 - Breakpoints: compact `<600`, medium `<1024`, expanded `≥1024`.
-- Compact: denser padding, icon-only search, filter sheet, plain FAB, icon+text tabs.
-- Wider: extended FAB, inline `FilterChip`s, text tabs.
+- Compact: denser padding, icon-only search, filter menu, plain FAB, icon+text tabs.
+- Wider: extended FAB, filter menu, text tabs.
 - Auth: centered column `maxWidth: 420`, cream brand headline, existing panel motion — not Material slide.
 
 ### Components
 
-- **Cards**: white ~0.92, elevation 0, radius 16, subtle moss border; `Card` + `ListTile` for rows.
-- **Inputs**: filled white ~0.92, radius 12; auth → `AuthTextField`.
-- **Primary**: `FilledButton` moss + cream. **Secondary on dark**: cream `OutlinedButton` (border ~0.55–0.6α).
+- **Cards**: `ForestListCard` — paper fill, moss/status leading edge, radius 16; `ListTile` for rows.
+- **Inputs**: filled paper, radius 12; auth → `AuthTextField`.
+- **Primary**: `FilledButton` moss + cream, radius 12. **Secondary on glass**: paper fill + bark text.
+- **Type**: `Outfit` for UI, `Fraunces` for brand/display titles.
+- **Auth / profile**: `AuthGlassCard` / `ForestGlass` over the photo; keep the existing field and button order.
+- **Chat**: `AdaptivePage` capped with `chatMaxWidth`; composer sits in a glass bar.
+- **FAB**: wrap with `ColumnFab` so wide screens keep it on the content column.
 - **Sheets**: cream bg, top radius 16, drag handle, bark titles.
-- **Filters**: `FilterChip` + `inactiveFilterBackground`; compact → sheet + outlined filter button.
+- **Filters**: `FilterWellButton` + paper `MenuAnchor` checkboxes; same search / filter / Szukaj row on every width.
 - List meta / pagination: cream `bodySmall`. Loading: centered `CircularProgressIndicator` (cream on dark).
 - Destructive actions: confirm dialog first.
 
 ```dart
 // ✅ tokens + AdaptivePage
-body: AdaptivePage(child: Card(child: ListTile(...)))
+body: AdaptivePage(child: ForestListCard(child: ListTile(...)))
 
 // ❌ opaque scaffold / one-off colors
 Scaffold(backgroundColor: Colors.white, appBar: AppBar(backgroundColor: Colors.deepPurple))
@@ -164,9 +172,9 @@ Scaffold(backgroundColor: Colors.white, appBar: AppBar(backgroundColor: Colors.d
 
 Mirror `grzybobrania` / `zadania`:
 
-1. **List** (shell tab): `AdaptivePage` → search row → filters → `ListView` of `Card`s → pagination; FAB → `…/new`.
-2. **Detail** (overlay): forest AppBar + optional tabs; body in `AdaptivePage` / detail panel fill; load in `addPostFrameCallback`.
-3. **Edit/create** (overlay): form in `detailPanelBackground` panel; save `FilledButton`; cancel/back via `popOrGo`.
+1. **List** (shell tab): `AdaptivePage` → `SearchToolbar` → `ListView` of `ForestListCard`s → `CreamPager`; `ColumnFab` → `…/new`.
+2. **Detail** (overlay): `ForestAppBar` + optional tabs; body in `AdaptivePage` / `PaperPanel`; load in `addPostFrameCallback`.
+3. **Edit/create** (overlay): form in `PaperPanel`; save `FilledButton`; cancel/back via `popOrGo`.
 
 Controllers expose `loading` / `error` / page or `selected`; pages `watch` and call `notifier` methods — avoid putting API calls in widgets.
 

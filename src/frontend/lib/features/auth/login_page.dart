@@ -7,6 +7,7 @@ import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/auth/auth_text_field.dart';
 import 'package:onlyshrooms/features/auth/password_checklist.dart';
 import 'package:onlyshrooms/features/auth/password_rules.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 enum AuthPanel { login, register, forgot }
 
@@ -75,10 +76,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       _localSuccess = null;
     });
     try {
-      await ref.read(authControllerProvider.notifier).loginWithEmail(
-            email: _email.text.trim(),
-            password: _password.text,
-          );
+      await ref
+          .read(authControllerProvider.notifier)
+          .loginWithEmail(email: _email.text.trim(), password: _password.text);
       if (!mounted) return;
       context.go('/');
     } catch (e) {
@@ -103,7 +103,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       return;
     }
     try {
-      await ref.read(authControllerProvider.notifier).registerWithEmail(
+      await ref
+          .read(authControllerProvider.notifier)
+          .registerWithEmail(
             email: _email.text.trim(),
             password: _password.text,
             imie: _imie.text.trim(),
@@ -166,128 +168,131 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 horizontal: compact ? 20 : 24,
                 vertical: compact ? 16 : 24,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'OnlyShrooms',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                          color: cream,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.5,
-                          fontSize: compact ? 36 : null,
-                        ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Grzybobrania z Twoją ekipą',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: cream.withValues(alpha: 0.8),
-                        ),
-                  ),
-                  const SizedBox(height: 28),
-                  AnimatedSize(
-                    duration: swapDuration,
-                    curve: Curves.easeInOutCubic,
-                    alignment: Alignment.topCenter,
-                    child: AnimatedSwitcher(
+              child: AuthGlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(child: BrandMark(size: 36)),
+                    const SizedBox(height: 10),
+                    Text(
+                      'OnlyShrooms',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                        color: cream,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.4,
+                        fontSize: compact ? 34 : null,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Grzybobrania z Twoją ekipą',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: cream.withValues(alpha: 0.8),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    AnimatedSize(
                       duration: swapDuration,
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      layoutBuilder: (currentChild, previousChildren) {
-                        return Stack(
-                          alignment: Alignment.topCenter,
-                          children: [
-                            ...previousChildren,
-                            ?currentChild,
-                          ],
-                        );
-                      },
-                      transitionBuilder: (child, animation) {
-                        final offset = Tween<Offset>(
-                          begin: const Offset(0, 0.04),
-                          end: Offset.zero,
-                        ).animate(animation);
-                        return FadeTransition(
-                          opacity: animation,
-                          child:
-                              SlideTransition(position: offset, child: child),
-                        );
-                      },
-                      child: KeyedSubtree(
-                        key: ValueKey(_panel),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildPanel(auth.busy),
-                            if (_panel != AuthPanel.forgot) ...[
-                              const SizedBox(height: 24),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Divider(
-                                      color: cream.withValues(alpha: 0.4),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    child: Text(
-                                      'lub',
-                                      style: TextStyle(
-                                        color: cream.withValues(alpha: 0.7),
+                      curve: Curves.easeInOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: AnimatedSwitcher(
+                        duration: swapDuration,
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        layoutBuilder: (currentChild, previousChildren) {
+                          return Stack(
+                            alignment: Alignment.topCenter,
+                            children: [...previousChildren, ?currentChild],
+                          );
+                        },
+                        transitionBuilder: (child, animation) {
+                          final offset = Tween<Offset>(
+                            begin: const Offset(0, 0.04),
+                            end: Offset.zero,
+                          ).animate(animation);
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: offset,
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: KeyedSubtree(
+                          key: ValueKey(_panel),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildPanel(auth.busy),
+                              if (_panel != AuthPanel.forgot) ...[
+                                const SizedBox(height: 24),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Divider(
+                                        color: cream.withValues(alpha: 0.4),
                                       ),
                                     ),
-                                  ),
-                                  Expanded(
-                                    child: Divider(
-                                      color: cream.withValues(alpha: 0.4),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      child: Text(
+                                        'lub',
+                                        style: TextStyle(
+                                          color: cream.withValues(alpha: 0.7),
+                                        ),
+                                      ),
                                     ),
+                                    Expanded(
+                                      child: Divider(
+                                        color: cream.withValues(alpha: 0.4),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 24),
+                                FilledButton.icon(
+                                  onPressed: auth.busy
+                                      ? null
+                                      : () async {
+                                          await ref
+                                              .read(
+                                                authControllerProvider.notifier,
+                                              )
+                                              .signInWithGoogle();
+                                        },
+                                  icon: const Icon(
+                                    Icons.g_mobiledata_rounded,
+                                    size: 28,
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 24),
-                              FilledButton.icon(
-                                onPressed: auth.busy
-                                    ? null
-                                    : () async {
-                                        await ref
-                                            .read(
-                                              authControllerProvider.notifier,
-                                            )
-                                            .signInWithGoogle();
-                                      },
-                                icon: const Icon(
-                                  Icons.g_mobiledata_rounded,
-                                  size: 28,
+                                  label: const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 14),
+                                    child: Text('Zaloguj przez Google'),
+                                  ),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: OnlyShroomsTheme.paper,
+                                    foregroundColor: OnlyShroomsTheme.bark,
+                                  ),
                                 ),
-                                label: const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 14),
-                                  child: Text('Zaloguj przez Google'),
+                              ],
+                              if (auth.busy) ...[
+                                const SizedBox(height: 16),
+                                const Center(
+                                  child: CircularProgressIndicator(
+                                    color: OnlyShroomsTheme.cream,
+                                  ),
                                 ),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: OnlyShroomsTheme.bark,
-                                ),
-                              ),
+                              ],
                             ],
-                            if (auth.busy) ...[
-                              const SizedBox(height: 16),
-                              const Center(
-                                child: CircularProgressIndicator(
-                                  color: OnlyShroomsTheme.cream,
-                                ),
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -309,9 +314,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           },
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: cream,
-                fontWeight: FontWeight.w700,
-              ),
+            color: cream,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 20),
         if (_panel == AuthPanel.register) ...[
@@ -331,7 +336,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             controller: _password,
             label: _panel == AuthPanel.register ? PasswordRules.hint : 'Hasło',
             obscureText: true,
-            onSubmitted: _panel == AuthPanel.login ? (_) => _loginEmail() : null,
+            onSubmitted: _panel == AuthPanel.login
+                ? (_) => _loginEmail()
+                : null,
           ),
         ],
         if (_panel == AuthPanel.register) ...[
@@ -341,10 +348,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             label: 'Powtórz hasło',
             obscureText: true,
           ),
-          PasswordChecklist(
-            password: _password.text,
-            confirm: _confirm.text,
-          ),
+          PasswordChecklist(password: _password.text, confirm: _confirm.text),
         ],
         if (_panel == AuthPanel.login)
           Align(
@@ -371,7 +375,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         if (_localError != null) ...[
           Text(
             _localError!,
-            style: TextStyle(color: Colors.orange.shade200),
+            style: const TextStyle(color: OnlyShroomsTheme.amber),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
@@ -398,22 +402,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Text(
-              switch (_panel) {
-                AuthPanel.login => 'Zaloguj e-mailem',
-                AuthPanel.register => 'Zarejestruj',
-                AuthPanel.forgot => 'Wyślij link',
-              },
-            ),
+            child: Text(switch (_panel) {
+              AuthPanel.login => 'Zaloguj e-mailem',
+              AuthPanel.register => 'Zarejestruj',
+              AuthPanel.forgot => 'Wyślij link',
+            }),
           ),
         ),
         const SizedBox(height: 8),
         if (_panel == AuthPanel.login)
-          OutlinedButton(
+          FilledButton(
             onPressed: busy ? null : () => _switchPanel(AuthPanel.register),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: cream,
-              side: BorderSide(color: cream),
+            style: FilledButton.styleFrom(
+              backgroundColor: OnlyShroomsTheme.paper,
+              foregroundColor: OnlyShroomsTheme.bark,
             ),
             child: const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),

@@ -51,10 +51,7 @@ void main() {
     );
 
     await controller.loadList(nazwa: 'Controller create', page: 0);
-    expect(
-      controller.page!.content.any((g) => g.id == created.id),
-      isTrue,
-    );
+    expect(controller.page!.content.any((g) => g.id == created.id), isTrue);
   });
 
   test('remove soft-archives and hides from default list', () async {
@@ -78,13 +75,12 @@ void main() {
 
   test('toggleStatusFilter narrows results', () async {
     await controller.loadList(page: 0);
-    await controller.loadList(
-      page: 0,
-      statuses: {GrzybobranieStatus.wToku},
-    );
+    await controller.loadList(page: 0, statuses: {GrzybobranieStatus.wToku});
     expect(controller.selectedStatuses, {GrzybobranieStatus.wToku});
     expect(
-      controller.page!.content.every((g) => g.status == GrzybobranieStatus.wToku),
+      controller.page!.content.every(
+        (g) => g.status == GrzybobranieStatus.wToku,
+      ),
       isTrue,
     );
   });
@@ -94,9 +90,6 @@ void main() {
     await controller.remove('1');
     await controller.loadDetail('1');
 
-    await expectLater(
-      controller.remove('1'),
-      throwsA(isA<StateError>()),
-    );
+    await expectLater(controller.remove('1'), throwsA(isA<StateError>()));
   });
 }
