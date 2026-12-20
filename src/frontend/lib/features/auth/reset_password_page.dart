@@ -79,7 +79,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
-    final cream = OnlyShroomsTheme.cream;
+    final ink = OnlyShroomsTheme.bark;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -100,7 +100,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                       'Nowe hasło',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(color: cream, fontWeight: FontWeight.w700),
+                          ?.copyWith(color: ink, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 24),
                     AuthTextField(
@@ -130,14 +130,14 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                       Text(
                         _success!,
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: cream),
+                        style: TextStyle(color: ink),
                       ),
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: auth.busy || _success != null ? null : _submit,
                       style: FilledButton.styleFrom(
                         backgroundColor: OnlyShroomsTheme.moss,
-                        foregroundColor: cream,
+                        foregroundColor: OnlyShroomsTheme.cream,
                       ),
                       child: const Padding(
                         padding: EdgeInsets.symmetric(vertical: 14),
@@ -148,7 +148,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                       onPressed: () => context.go('/login'),
                       child: Text(
                         'Wróć do logowania',
-                        style: TextStyle(color: cream.withValues(alpha: 0.85)),
+                        style: TextStyle(color: ink.withValues(alpha: 0.78)),
                       ),
                     ),
                   ],

@@ -65,7 +65,7 @@ class UsersListPage extends ConsumerWidget {
                     ),
                     title: Text(
                       user.displayName,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 4),

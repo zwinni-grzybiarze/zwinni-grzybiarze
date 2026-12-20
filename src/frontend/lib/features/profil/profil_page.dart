@@ -13,7 +13,7 @@ class ProfilPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
     final user = auth.user;
-    final cream = OnlyShroomsTheme.cream;
+    final ink = OnlyShroomsTheme.bark;
 
     return Scaffold(
       body: SafeArea(
@@ -34,7 +34,9 @@ class ProfilPage extends ConsumerWidget {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: cream.withValues(alpha: 0.45),
+                                  color: OnlyShroomsTheme.moss.withValues(
+                                    alpha: 0.45,
+                                  ),
                                   width: 1.5,
                                 ),
                               ),
@@ -56,7 +58,7 @@ class ProfilPage extends ConsumerWidget {
                               user.displayName,
                               style: Theme.of(
                                 context,
-                              ).textTheme.headlineSmall?.copyWith(color: cream),
+                              ).textTheme.headlineSmall?.copyWith(color: ink),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 10),
@@ -67,7 +69,7 @@ class ProfilPage extends ConsumerWidget {
                                 user.email!,
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
-                                      color: cream.withValues(alpha: 0.9),
+                                      color: ink.withValues(alpha: 0.78),
                                     ),
                                 textAlign: TextAlign.center,
                               ),
@@ -78,7 +80,7 @@ class ProfilPage extends ConsumerWidget {
                                 child: Text(
                                   'Oczekujące potwierdzenie: ${user.pendingEmail}',
                                   style: TextStyle(
-                                    color: cream.withValues(alpha: 0.8),
+                                    color: ink.withValues(alpha: 0.72),
                                   ),
                                   textAlign: TextAlign.center,
                                 ),
@@ -86,7 +88,7 @@ class ProfilPage extends ConsumerWidget {
                             const SizedBox(height: 24),
                             SizedBox(
                               width: double.infinity,
-                              child: FilledButton.icon(
+                              child: OutlinedButton.icon(
                                 onPressed: () async {
                                   final updated = await showDialog<bool>(
                                     context: context,
@@ -103,31 +105,27 @@ class ProfilPage extends ConsumerWidget {
                                 },
                                 icon: const Icon(Icons.edit_outlined),
                                 label: const Text('Edytuj profil'),
-                                style: FilledButton.styleFrom(
+                                style: OutlinedButton.styleFrom(
                                   minimumSize: const Size.fromHeight(48),
-                                  backgroundColor: OnlyShroomsTheme.paper,
-                                  foregroundColor: OnlyShroomsTheme.bark,
                                 ),
                               ),
                             ),
                             const SizedBox(height: 10),
                             SizedBox(
                               width: double.infinity,
-                              child: FilledButton.icon(
+                              child: OutlinedButton.icon(
                                 onPressed: () => context.push('/uzytkownicy'),
                                 icon: const Icon(Icons.groups_outlined),
                                 label: const Text('Wszyscy użytkownicy'),
-                                style: FilledButton.styleFrom(
+                                style: OutlinedButton.styleFrom(
                                   minimumSize: const Size.fromHeight(48),
-                                  backgroundColor: OnlyShroomsTheme.paper,
-                                  foregroundColor: OnlyShroomsTheme.bark,
                                 ),
                               ),
                             ),
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 18),
                               child: Divider(
-                                color: cream.withValues(alpha: 0.22),
+                                color: ink.withValues(alpha: 0.14),
                               ),
                             ),
                           ],
@@ -158,7 +156,7 @@ class ProfilPage extends ConsumerWidget {
                 'Mushroom icons created by Magnific - Flaticon',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: cream.withValues(alpha: 0.7),
+                  color: OnlyShroomsTheme.cream.withValues(alpha: 0.7),
                 ),
               ),
             ],

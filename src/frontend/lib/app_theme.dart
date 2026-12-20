@@ -10,29 +10,42 @@ class OnlyShroomsTheme {
   static const mist = Color(0xFF74C69D);
   static const amber = Color(0xFFD4A373);
   static const clay = Color(0xFFBC6C25);
+  static const rust = Color(0xFF8C4A32);
   static const inactiveFilterBackground = Color(0xFFF4D8B8);
   static const detailBarBackground = Color(0x662D6A4F);
   static const detailPanelBackground = Color(0xF2F6F1E4);
-  static const glassFill = Color(0xB81B4332);
-  static const hairline = Color(0x59F0EAD2);
-  static const paperBorder = Color(0x332D6A4F);
+  static const glassFill = Color(0xF21B4332);
+  static const hairline = Color(0x66D4A373);
+  static const paperBorder = Color(0x4D2D6A4F);
+  static const inkRule = Color(0x662D6A4F);
 
   static const uiFont = 'Outfit';
   static const displayFont = 'Fraunces';
 
-  static const radiusSm = 12.0;
-  static const radiusMd = 16.0;
-  static const radiusLg = 20.0;
+  static const radiusSm = 3.0;
+  static const radiusMd = 5.0;
+  static const radiusLg = 6.0;
+  static const statusBarWidth = 3.0;
+  static const forageBarWidth = 5.0;
 
   static ThemeData light() {
-    final base = ColorScheme.fromSeed(
-      seedColor: moss,
-      brightness: Brightness.light,
-      primary: moss,
-      secondary: leaf,
-      surface: paper,
-      onSurface: bark,
-    );
+    final base =
+        ColorScheme.fromSeed(
+          seedColor: moss,
+          brightness: Brightness.light,
+          primary: moss,
+          onPrimary: cream,
+          secondary: leaf,
+          onSecondary: cream,
+          surface: paper,
+          onSurface: bark,
+          error: rust,
+          onError: cream,
+        ).copyWith(
+          surfaceTint: Colors.transparent,
+          outline: paperBorder,
+          outlineVariant: inkRule,
+        );
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radiusSm),
     );
@@ -41,8 +54,21 @@ class OnlyShroomsTheme {
       useMaterial3: true,
       fontFamily: uiFont,
       scaffoldBackgroundColor: Colors.transparent,
+      splashFactory: InkRipple.splashFactory,
+      highlightColor: moss.withValues(alpha: 0.08),
+      hoverColor: moss.withValues(alpha: 0.06),
+      focusColor: moss.withValues(alpha: 0.12),
       textTheme: _textTheme(bark),
       primaryTextTheme: _textTheme(cream),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: cream,
@@ -64,19 +90,21 @@ class OnlyShroomsTheme {
       tabBarTheme: const TabBarThemeData(
         labelColor: cream,
         unselectedLabelColor: Color(0xCCF0EAD2),
-        indicatorColor: cream,
+        indicatorColor: amber,
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: Colors.transparent,
         overlayColor: WidgetStatePropertyAll(Color(0x22F0EAD2)),
         labelStyle: TextStyle(
           fontFamily: uiFont,
           fontWeight: FontWeight.w600,
-          fontSize: 14,
+          fontSize: 13,
+          letterSpacing: 0.4,
         ),
         unselectedLabelStyle: TextStyle(
           fontFamily: uiFont,
           fontWeight: FontWeight.w500,
-          fontSize: 14,
+          fontSize: 13,
+          letterSpacing: 0.3,
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -86,39 +114,39 @@ class OnlyShroomsTheme {
         focusElevation: 0,
         hoverElevation: 0,
         highlightElevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusSm),
+        ),
         extendedTextStyle: const TextStyle(
           fontFamily: uiFont,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.1,
+          letterSpacing: 0.4,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.transparent,
-        indicatorColor: paper,
+        indicatorColor: Colors.transparent,
         overlayColor: const WidgetStatePropertyAll(Color(0x22F0EAD2)),
-        indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontFamily: uiFont,
-            color: selected ? Colors.white : cream.withValues(alpha: 0.72),
-            fontSize: 12,
+            color: selected ? cream : cream.withValues(alpha: 0.68),
+            fontSize: 11,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            letterSpacing: 0.5,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected ? bark : cream.withValues(alpha: 0.72),
+            color: selected ? cream : cream.withValues(alpha: 0.68),
           );
         }),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: paper.withValues(alpha: 0.96),
+        fillColor: paper,
         hintStyle: TextStyle(
           color: bark.withValues(alpha: 0.45),
           fontWeight: FontWeight.w400,
@@ -135,16 +163,20 @@ class OnlyShroomsTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusSm),
-          borderSide: const BorderSide(color: moss, width: 1.5),
+          borderSide: const BorderSide(color: moss, width: 1.4),
         ),
-        labelStyle: const TextStyle(color: bark, fontWeight: FontWeight.w600),
+        labelStyle: const TextStyle(
+          color: bark,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+        ),
         floatingLabelStyle: TextStyle(
           color: moss.withValues(alpha: 0.95),
           fontWeight: FontWeight.w600,
         ),
       ),
       cardTheme: CardThemeData(
-        color: paper.withValues(alpha: 0.96),
+        color: paper,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
@@ -156,21 +188,25 @@ class OnlyShroomsTheme {
         style: FilledButton.styleFrom(
           backgroundColor: moss,
           foregroundColor: cream,
+          elevation: 0,
+          shadowColor: Colors.transparent,
           shape: shape,
           textStyle: const TextStyle(
             fontFamily: uiFont,
             fontWeight: FontWeight.w600,
+            letterSpacing: 0.4,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: cream,
-          side: BorderSide(color: cream.withValues(alpha: 0.55)),
+          foregroundColor: moss,
+          side: const BorderSide(color: moss, width: 1.2),
           shape: shape,
           textStyle: const TextStyle(
             fontFamily: uiFont,
             fontWeight: FontWeight.w600,
+            letterSpacing: 0.3,
           ),
         ),
       ),
@@ -180,25 +216,31 @@ class OnlyShroomsTheme {
           textStyle: const TextStyle(
             fontFamily: uiFont,
             fontWeight: FontWeight.w600,
+            letterSpacing: 0.2,
           ),
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: leaf.withValues(alpha: 0.16),
+        backgroundColor: leaf.withValues(alpha: 0.12),
         labelStyle: const TextStyle(
           fontFamily: uiFont,
           color: bark,
           fontSize: 12,
           fontWeight: FontWeight.w600,
+          letterSpacing: 0.3,
         ),
-        side: BorderSide.none,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        side: const BorderSide(color: paperBorder),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusSm),
+        ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: paper,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLg),
+          side: const BorderSide(color: paperBorder),
         ),
         titleTextStyle: const TextStyle(
           fontFamily: displayFont,
@@ -210,21 +252,24 @@ class OnlyShroomsTheme {
           fontFamily: uiFont,
           color: bark,
           fontSize: 14,
-          height: 1.4,
+          height: 1.45,
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: forest,
         contentTextStyle: const TextStyle(fontFamily: uiFont, color: cream),
         behavior: SnackBarBehavior.floating,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusSm),
+          side: const BorderSide(color: hairline),
         ),
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
           backgroundColor: const WidgetStatePropertyAll(paper),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          elevation: const WidgetStatePropertyAll(0),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radiusMd),
@@ -236,8 +281,10 @@ class OnlyShroomsTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: paper,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusMd),
+          side: const BorderSide(color: paperBorder),
         ),
       ),
       datePickerTheme: DatePickerThemeData(
@@ -245,8 +292,10 @@ class OnlyShroomsTheme {
         surfaceTintColor: Colors.transparent,
         headerBackgroundColor: forest,
         headerForegroundColor: cream,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLg),
+          side: const BorderSide(color: paperBorder),
         ),
       ),
       checkboxTheme: CheckboxThemeData(
@@ -256,10 +305,12 @@ class OnlyShroomsTheme {
         }),
         checkColor: const WidgetStatePropertyAll(cream),
         side: const BorderSide(color: moss, width: 1.4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
       ),
       dividerTheme: DividerThemeData(
-        color: bark.withValues(alpha: 0.12),
+        color: bark.withValues(alpha: 0.14),
         space: 1,
+        thickness: 1,
       ),
       iconTheme: const IconThemeData(color: bark),
       primaryIconTheme: const IconThemeData(color: cream),
@@ -286,6 +337,7 @@ class OnlyShroomsTheme {
         menuStyle: MenuStyle(
           backgroundColor: const WidgetStatePropertyAll(paper),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          elevation: const WidgetStatePropertyAll(0),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radiusMd),
@@ -298,6 +350,7 @@ class OnlyShroomsTheme {
         backgroundColor: paper,
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: paper,
+        elevation: 0,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(radiusLg)),
         ),
@@ -308,13 +361,15 @@ class OnlyShroomsTheme {
         hourMinuteColor: paper,
         dayPeriodColor: paper,
         dialBackgroundColor: paper,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLg),
+          side: const BorderSide(color: paperBorder),
         ),
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStatePropertyAll(cream.withValues(alpha: 0.45)),
-        radius: const Radius.circular(8),
+        radius: const Radius.circular(2),
       ),
       bannerTheme: const MaterialBannerThemeData(
         backgroundColor: paper,
@@ -330,10 +385,10 @@ class OnlyShroomsTheme {
       color: color,
       fontSize: size,
       fontWeight: weight,
-      height: 1.15,
-      letterSpacing: -0.3,
+      height: 1.12,
+      letterSpacing: -0.35,
     );
-    TextStyle ui(double size, FontWeight weight, {double height = 1.35}) =>
+    TextStyle ui(double size, FontWeight weight, {double height = 1.4}) =>
         TextStyle(
           fontFamily: uiFont,
           color: color,
@@ -345,15 +400,15 @@ class OnlyShroomsTheme {
       displaySmall: display(36, FontWeight.w600),
       headlineMedium: display(28, FontWeight.w600),
       headlineSmall: display(24, FontWeight.w600),
-      titleLarge: ui(20, FontWeight.w600),
-      titleMedium: ui(16, FontWeight.w600),
+      titleLarge: display(20, FontWeight.w600),
+      titleMedium: display(17, FontWeight.w600),
       titleSmall: ui(14, FontWeight.w600),
-      bodyLarge: ui(16, FontWeight.w400),
-      bodyMedium: ui(14, FontWeight.w400),
-      bodySmall: ui(12, FontWeight.w400, height: 1.3),
+      bodyLarge: ui(16, FontWeight.w400, height: 1.45),
+      bodyMedium: ui(14, FontWeight.w400, height: 1.42),
+      bodySmall: ui(12, FontWeight.w400, height: 1.35),
       labelLarge: ui(14, FontWeight.w600),
       labelMedium: ui(12, FontWeight.w600),
-      labelSmall: ui(11, FontWeight.w500),
+      labelSmall: ui(11, FontWeight.w600, height: 1.2),
     );
   }
 }

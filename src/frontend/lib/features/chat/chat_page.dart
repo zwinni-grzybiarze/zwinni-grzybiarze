@@ -147,100 +147,106 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 4),
-                child: ForestGlass(
-                  borderRadius: BorderRadius.circular(
-                    OnlyShroomsTheme.radiusLg,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: OnlyShroomsTheme.paper,
+                    borderRadius: BorderRadius.circular(
+                      OnlyShroomsTheme.radiusLg,
+                    ),
+                    border: Border.all(color: OnlyShroomsTheme.paperBorder),
                   ),
-                  border: Border.all(color: OnlyShroomsTheme.hairline),
-                  fill: OnlyShroomsTheme.bark.withValues(alpha: 0.44),
-                  padding: const EdgeInsets.all(8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: ListenableBuilder(
-                          listenable: _inputFocus,
-                          builder: (context, child) {
-                            final focused = _inputFocus.hasFocus;
-                            return ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: OnlyShroomsTheme.paper.withValues(
-                                    alpha: 0.96,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    OnlyShroomsTheme.radiusSm,
-                                  ),
-                                  border: Border.all(
-                                    color: focused
-                                        ? OnlyShroomsTheme.moss
-                                        : OnlyShroomsTheme.paperBorder,
-                                    width: focused ? 1.5 : 1,
-                                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: ListenableBuilder(
+                            listenable: _inputFocus,
+                            builder: (context, child) {
+                              final focused = _inputFocus.hasFocus;
+                              return ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
                                 ),
-                                child: child,
-                              ),
-                            );
-                          },
-                          child: Center(
-                            heightFactor: 1,
-                            child: TextField(
-                              controller: _inputCtrl,
-                              focusNode: _inputFocus,
-                              minLines: 1,
-                              maxLines: 4,
-                              textInputAction: TextInputAction.send,
-                              onSubmitted: (_) => _send(),
-                              decoration: const InputDecoration(
-                                hintText: 'Napisz wiadomość…',
-                                isDense: true,
-                                filled: false,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: OnlyShroomsTheme.paper.withValues(
+                                      alpha: 0.96,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      OnlyShroomsTheme.radiusSm,
+                                    ),
+                                    border: Border.all(
+                                      color: focused
+                                          ? OnlyShroomsTheme.moss
+                                          : OnlyShroomsTheme.paperBorder,
+                                      width: focused ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: child,
+                                ),
+                              );
+                            },
+                            child: Center(
+                              heightFactor: 1,
+                              child: TextField(
+                                controller: _inputCtrl,
+                                focusNode: _inputFocus,
+                                minLines: 1,
+                                maxLines: 4,
+                                textInputAction: TextInputAction.send,
+                                onSubmitted: (_) => _send(),
+                                decoration: const InputDecoration(
+                                  hintText: 'Napisz wiadomość…',
+                                  isDense: true,
+                                  filled: false,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: IconButton.filled(
-                          tooltip: 'Wyślij',
-                          onPressed: ctrl.sending || !ctrl.connected
-                              ? null
-                              : _send,
-                          style: IconButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            minimumSize: const Size(48, 48),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            backgroundColor: OnlyShroomsTheme.moss,
-                            foregroundColor: OnlyShroomsTheme.cream,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                OnlyShroomsTheme.radiusSm,
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: IconButton.filled(
+                            tooltip: 'Wyślij',
+                            onPressed: ctrl.sending || !ctrl.connected
+                                ? null
+                                : _send,
+                            style: IconButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(48, 48),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              backgroundColor: OnlyShroomsTheme.moss,
+                              foregroundColor: OnlyShroomsTheme.cream,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  OnlyShroomsTheme.radiusSm,
+                                ),
                               ),
                             ),
+                            icon: ctrl.sending
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.send),
                           ),
-                          icon: ctrl.sending
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.send),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -275,12 +281,7 @@ class _ChatBubble extends StatelessWidget {
         ? OnlyShroomsTheme.moss.withValues(alpha: 0.92)
         : OnlyShroomsTheme.paper.withValues(alpha: 0.96);
     final fg = mine ? OnlyShroomsTheme.cream : OnlyShroomsTheme.bark;
-    final radius = BorderRadius.only(
-      topLeft: const Radius.circular(16),
-      topRight: const Radius.circular(16),
-      bottomLeft: Radius.circular(mine ? 16 : 4),
-      bottomRight: Radius.circular(mine ? 4 : 16),
-    );
+    final radius = BorderRadius.circular(OnlyShroomsTheme.radiusMd);
 
     final time =
         '${message.sentAt.toLocal().hour.toString().padLeft(2, '0')}:${message.sentAt.toLocal().minute.toString().padLeft(2, '0')}';
@@ -301,16 +302,11 @@ class _ChatBubble extends StatelessWidget {
             decoration: BoxDecoration(
               color: bg,
               borderRadius: radius,
-              border: mine
-                  ? null
-                  : Border.all(color: OnlyShroomsTheme.paperBorder),
-              boxShadow: [
-                BoxShadow(
-                  color: OnlyShroomsTheme.bark.withValues(alpha: 0.14),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              border: Border.all(
+                color: mine
+                    ? OnlyShroomsTheme.moss
+                    : OnlyShroomsTheme.paperBorder,
+              ),
             ),
             child: Column(
               crossAxisAlignment: mine

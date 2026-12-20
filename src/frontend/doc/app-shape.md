@@ -111,9 +111,9 @@ When adding a route: update `app_router.dart`, this table, and match transition 
 
 - Root (`app.dart`): full-bleed `assets/images/app_background.png` + lighter scrim + forest vignette. Scaffolds stay **transparent**.
 - Shared chrome lives in `lib/ui/forest_chrome.dart` (`ForestGlass`, `ForestAppBar`, `ForestNavBar`, `BrandLockup`, `PaperPanel`, `AuthGlassCard`).
-- **MainShell AppBar**: frosted forest glass, cream hairline, tappable `BrandLockup` (mark + `OnlyShrooms`).
-- **NavigationBar**: same four destinations inside a full-width glass bar. On `medium`/`expanded`, destinations cluster in a 560px center group. Chat may show unread `Badge` with `inactiveFilterBackground`.
-- Overlay pages: same `ForestAppBar`; `BackButton` + `popOrGo`; actions (edit/delete) as `IconButton`s; optional `TabBar` with cream indicator (compact: icon+text; wide: text).
+- **MainShell AppBar**: solid forest band, amber hairline, tappable `BrandLockup` (mark + `OnlyShrooms`).
+- **ForestNavBar**: custom four destinations, cream labels, amber underline on the selected tab. On `medium`/`expanded`, destinations cluster in a 560px center group. Chat unread uses an amber `Badge`.
+- Overlay pages: same `ForestAppBar`; `BackButton` + `popOrGo`; actions (edit/delete) as `AppBarOutlineButton`s; optional `TabBar` with amber indicator (compact: icon+text; wide: text).
 
 ---
 
@@ -123,16 +123,16 @@ When adding a route: update `app_router.dart`, this table, and match transition 
 
 | Token | Hex | Role |
 |-------|-----|------|
-| `forest` | `#1B4332` | Glass bars |
-| `moss` | `#2D6A4F` | Primary / FAB / indicator / CTAs |
+| `forest` | `#1B4332` | App bar / nav bands |
+| `moss` | `#2D6A4F` | Primary / FAB / CTAs |
 | `leaf` | `#40916C` | Secondary / w toku |
-| `cream` | `#F0EAD2` | Text/icons on dark chrome; tab indicator |
-| `paper` | `#F6F1E4` | Cards, fields, dialogs |
+| `cream` | `#F0EAD2` | Text/icons on dark chrome |
+| `paper` | `#F6F1E4` | Cards, fields, dialogs, auth plates |
 | `bark` | `#081C15` | Text on light fills |
-| `mist` / `amber` | `#74C69D` / `#D4A373` | Status pills |
-| `inactiveFilterBackground` | `#F4D8B8` | Unread badge |
+| `mist` / `amber` / `clay` | `#74C69D` / `#D4A373` / `#BC6C25` | Status stamps, hairlines, selected nav |
+| `inactiveFilterBackground` | `#F4D8B8` | Unread/filter badge fallback |
 | `detailPanelBackground` | paper @ 0.95 | Form/detail panels |
-| `glassFill` | forest @ 0.72 | Frosted bars |
+| `glassFill` | forest @ 0.95 | Solid chrome bands |
 
 Do not invent brand colors in widgets. Extend `OnlyShroomsTheme.light()` for shared component themes.
 
@@ -142,21 +142,23 @@ Do not invent brand colors in widgets. Extend `OnlyShroomsTheme.light()` for sha
 - Breakpoints: compact `<600`, medium `<1024`, expanded `≥1024`.
 - Compact: denser padding, icon-only search, filter menu, plain FAB, icon+text tabs.
 - Wider: extended FAB, filter menu, text tabs.
-- Auth: centered column `maxWidth: 420`, cream brand headline, existing panel motion — not Material slide.
+- Auth: centered column `maxWidth: 420`, bark brand headline on a paper plate, existing panel motion — not Material slide.
 
 ### Components
 
-- **Cards**: `ForestListCard` — paper fill, moss/status leading edge, radius 16; `ListTile` for rows.
-- **Inputs**: filled paper, radius 12; auth → `AuthTextField`.
-- **Primary**: `FilledButton` moss + cream, radius 12. **Secondary on glass**: paper fill + bark text.
-- **Type**: `Outfit` for UI, `Fraunces` for brand/display titles.
-- **Auth / profile**: `AuthGlassCard` / `ForestGlass` over the photo; keep the existing field and button order.
-- **Chat**: `AdaptivePage` capped with `chatMaxWidth`; composer sits in a glass bar.
-- **FAB**: wrap with `ColumnFab` so wide screens keep it on the content column.
-- **Sheets**: cream bg, top radius 16, drag handle, bark titles.
-- **Filters**: `FilterWellButton` + paper `MenuAnchor` checkboxes; same search / filter / Szukaj row on every width.
-- List meta / pagination: cream `bodySmall`. Loading: centered `CircularProgressIndicator` (cream on dark).
+- **Cards**: `ForestListCard` — paper fill, 5px forage identity bar / 3px status ink rule, radius 5; `ListTile` for rows. No drop shadow.
+- **Detail meta**: `DetailMeta` centers the catalog label and the value in the same row.
+- **Inputs**: filled paper, radius 3; auth → `AuthTextField`.
+- **Primary**: `FilledButton` moss + cream, radius 3. **Secondary on paper**: outlined moss.
+- **Type**: `Outfit` for UI, `Fraunces` for brand, list names, and section titles.
+- **Auth / profile**: paper `AuthGlassCard` / `ProfileCard` over the photo; keep the existing field and button order.
+- **Chat**: `AdaptivePage` capped with `chatMaxWidth`; composer sits in a paper slip.
+- **FAB / create**: `FieldStampButton` on lists; wrap detail FABs with `ColumnFab`.
+- **Sheets**: cream bg, top radius 6, drag handle, bark titles.
+- **Filters**: paper `FilterWellButton` + paper `MenuAnchor` checkboxes; same search / filter / Szukaj row on every width.
+- List meta / pagination: bark `bodySmall`. Loading: centered `CircularProgressIndicator` (cream on dark, moss on paper).
 - Destructive actions: confirm dialog first.
+- Keep Material 3 widgets, but do not bring back large radii, frosted glass, pill indicators, or card shadows.
 
 ```dart
 // ✅ tokens + AdaptivePage

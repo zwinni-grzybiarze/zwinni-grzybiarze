@@ -63,47 +63,12 @@ class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
         page != null &&
         page.content.isNotEmpty;
 
-    final addButton = compact
-        ? SizedBox(
-            width: 56,
-            height: 56,
-            child: IconButton.filled(
-              tooltip: 'Nowe zadanie',
-              onPressed: () => context.push('/zadania/new'),
-              style: IconButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(56, 56),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: OnlyShroomsTheme.moss,
-                foregroundColor: OnlyShroomsTheme.cream,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    OnlyShroomsTheme.radiusMd,
-                  ),
-                ),
-              ),
-              icon: const Icon(Icons.add),
-            ),
-          )
-        : SizedBox(
-            height: 56,
-            child: FilledButton.icon(
-              onPressed: () => context.push('/zadania/new'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 56),
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                backgroundColor: OnlyShroomsTheme.moss,
-                foregroundColor: OnlyShroomsTheme.cream,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    OnlyShroomsTheme.radiusMd,
-                  ),
-                ),
-              ),
-              icon: const Icon(Icons.add),
-              label: const Text('Nowe zadanie'),
-            ),
-          );
+    final addButton = FieldStampButton(
+      compact: compact,
+      tooltip: 'Nowe zadanie',
+      label: 'Nowe zadanie',
+      onPressed: () => context.push('/zadania/new'),
+    );
 
     return Scaffold(
       body: AdaptivePage(
@@ -323,7 +288,7 @@ class _ZadanieTile extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: OnlyShroomsTheme.bark,
                       fontWeight: FontWeight.w600,
-                      fontSize: compact ? 15 : 16,
+                      fontSize: compact ? 16 : 17,
                     ),
                   ),
                   if (item.opis != null && item.opis!.isNotEmpty) ...[

@@ -6,7 +6,7 @@ import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/status.dart';
 import 'package:onlyshrooms/domain/status_zadania.dart';
 
-/// Frosted forest pane used for bars, login, and profile glass.
+/// Solid forest band used for bars. Blur stays off so the chrome reads as ink.
 class ForestGlass extends StatelessWidget {
   const ForestGlass({
     super.key,
@@ -14,7 +14,7 @@ class ForestGlass extends StatelessWidget {
     this.border,
     this.borderRadius,
     this.padding,
-    this.sigma = 18,
+    this.sigma = 0,
     this.fill = OnlyShroomsTheme.glassFill,
   });
 
@@ -28,20 +28,22 @@ class ForestGlass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = borderRadius ?? BorderRadius.zero;
+    final pane = DecoratedBox(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: radius,
+        border: border,
+      ),
+      child: padding == null ? child : Padding(padding: padding!, child: child),
+    );
+    if (sigma <= 0) {
+      return ClipRRect(borderRadius: radius, child: pane);
+    }
     return ClipRRect(
       borderRadius: radius,
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: radius,
-            border: border,
-          ),
-          child: padding == null
-              ? child
-              : Padding(padding: padding!, child: child),
-        ),
+        child: pane,
       ),
     );
   }
@@ -69,9 +71,11 @@ class AppBarOutlineButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = OutlinedButton.styleFrom(
       foregroundColor: OnlyShroomsTheme.cream,
-      backgroundColor: OnlyShroomsTheme.paper.withValues(alpha: 0.08),
+      backgroundColor: Colors.transparent,
       side: const BorderSide(color: OnlyShroomsTheme.hairline),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
+      ),
       minimumSize: compact ? const Size(36, 36) : const Size(0, 36),
       padding: compact
           ? EdgeInsets.zero
@@ -81,6 +85,7 @@ class AppBarOutlineButton extends StatelessWidget {
         fontFamily: OnlyShroomsTheme.uiFont,
         fontSize: 13,
         fontWeight: FontWeight.w600,
+        letterSpacing: 0.3,
       ),
     );
 
@@ -151,7 +156,7 @@ class BrandLockup extends StatelessWidget {
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const BrandMark(size: 32),
+        const BrandMark(size: 30),
         const SizedBox(width: 10),
         Text(
           'OnlyShrooms',
@@ -170,7 +175,7 @@ class BrandLockup extends StatelessWidget {
       button: true,
       label: 'Strona główna',
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
@@ -188,16 +193,13 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.22),
-      child: Image.asset(
-        'assets/mushrooms.png',
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        filterQuality: FilterQuality.medium,
-        semanticLabel: 'OnlyShrooms',
-      ),
+    return Image.asset(
+      'assets/mushrooms.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      semanticLabel: 'OnlyShrooms',
     );
   }
 }
@@ -217,85 +219,170 @@ class ForestNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final clustered = !context.isCompact;
-    final bar = NavigationBar(
-      selectedIndex: selectedIndex,
-      onDestinationSelected: onDestinationSelected,
-      backgroundColor: Colors.transparent,
-      destinations: [
-        const NavigationDestination(
-          icon: Icon(Icons.forest_outlined),
-          selectedIcon: Icon(Icons.forest),
-          label: 'Grzybobrania',
-        ),
-        const NavigationDestination(
-          icon: Icon(Icons.task_alt_outlined),
-          selectedIcon: Icon(Icons.task_alt),
-          label: 'Zadania',
-        ),
-        NavigationDestination(
-          icon: Badge(
-            isLabelVisible: hasUnread,
-            smallSize: 10,
-            backgroundColor: OnlyShroomsTheme.inactiveFilterBackground,
-            child: const Icon(Icons.chat_bubble_outline),
-          ),
-          selectedIcon: Badge(
-            isLabelVisible: hasUnread,
-            smallSize: 10,
-            backgroundColor: OnlyShroomsTheme.inactiveFilterBackground,
-            child: const Icon(Icons.chat_bubble),
-          ),
-          label: 'Chat',
-        ),
-        const NavigationDestination(
-          icon: Icon(Icons.person_outline),
-          selectedIcon: Icon(Icons.person),
-          label: 'Profil',
-        ),
+    final destinations = [
+      _ForestNavDestination(
+        selected: selectedIndex == 0,
+        icon: Icons.forest_outlined,
+        selectedIcon: Icons.forest,
+        label: 'Grzybobrania',
+        onTap: () => onDestinationSelected(0),
+      ),
+      _ForestNavDestination(
+        selected: selectedIndex == 1,
+        icon: Icons.menu_book_outlined,
+        selectedIcon: Icons.menu_book,
+        label: 'Zadania',
+        onTap: () => onDestinationSelected(1),
+      ),
+      _ForestNavDestination(
+        selected: selectedIndex == 2,
+        icon: Icons.chat_bubble_outline,
+        selectedIcon: Icons.chat_bubble,
+        label: 'Chat',
+        showUnread: hasUnread,
+        onTap: () => onDestinationSelected(2),
+      ),
+      _ForestNavDestination(
+        selected: selectedIndex == 3,
+        icon: Icons.person_outline,
+        selectedIcon: Icons.person,
+        label: 'Profil',
+        onTap: () => onDestinationSelected(3),
+      ),
+    ];
+
+    final row = Row(
+      children: [
+        for (final destination in destinations) Expanded(child: destination),
       ],
     );
 
     return ForestGlass(
       border: const Border(top: BorderSide(color: OnlyShroomsTheme.hairline)),
-      child: clustered
-          ? Align(
-              alignment: Alignment.center,
-              heightFactor: 1,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: bar,
+      child: SafeArea(
+        top: false,
+        child: clustered
+            ? Align(
+                alignment: Alignment.center,
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: row,
+                ),
+              )
+            : row,
+      ),
+    );
+  }
+}
+
+class _ForestNavDestination extends StatelessWidget {
+  const _ForestNavDestination({
+    required this.selected,
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.onTap,
+    this.showUnread = false,
+  });
+
+  final bool selected;
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final VoidCallback onTap;
+  final bool showUnread;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected
+        ? OnlyShroomsTheme.cream
+        : OnlyShroomsTheme.cream.withValues(alpha: 0.62);
+    final iconWidget = Icon(
+      selected ? selectedIcon : icon,
+      size: 20,
+      color: color,
+    );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Badge(
+                isLabelVisible: showUnread,
+                smallSize: 8,
+                backgroundColor: OnlyShroomsTheme.amber,
+                child: iconWidget,
               ),
-            )
-          : bar,
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: OnlyShroomsTheme.uiFont,
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  letterSpacing: 0.45,
+                ),
+              ),
+              const SizedBox(height: 5),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                height: 2,
+                width: selected ? 22 : 0,
+                color: selected ? OnlyShroomsTheme.amber : Colors.transparent,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
 class PaperPanel extends StatelessWidget {
-  const PaperPanel({super.key, required this.child, this.padding});
+  const PaperPanel({super.key, required this.child, this.padding, this.accent});
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
+  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(OnlyShroomsTheme.radiusMd);
+    Widget content = Padding(
+      padding: padding ?? const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      child: child,
+    );
+    if (accent != null) {
+      content = DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(
+              color: accent!,
+              width: OnlyShroomsTheme.forageBarWidth,
+            ),
+          ),
+        ),
+        child: content,
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         color: OnlyShroomsTheme.detailPanelBackground,
-        borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusMd),
+        borderRadius: radius,
         border: Border.all(color: OnlyShroomsTheme.paperBorder),
-        boxShadow: [
-          BoxShadow(
-            color: OnlyShroomsTheme.bark.withValues(alpha: 0.16),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
-      child: Padding(
-        padding: padding ?? const EdgeInsets.fromLTRB(20, 18, 20, 20),
-        child: child,
-      ),
+      child: ClipRRect(borderRadius: radius, child: content),
     );
   }
 }
@@ -307,21 +394,14 @@ class AuthGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(OnlyShroomsTheme.radiusLg);
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            color: OnlyShroomsTheme.bark.withValues(alpha: 0.28),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        color: OnlyShroomsTheme.paper,
+        borderRadius: radius,
+        border: Border.all(color: OnlyShroomsTheme.paperBorder),
       ),
-      child: ForestGlass(
-        borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusLg),
-        border: Border.all(color: OnlyShroomsTheme.hairline),
-        fill: OnlyShroomsTheme.bark.withValues(alpha: 0.5),
+      child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
         child: child,
       ),
@@ -338,18 +418,19 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.75), width: 1.2),
+        borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
+        border: Border.all(color: color.withValues(alpha: 0.8), width: 1.1),
       ),
       child: Text(
-        label,
-        style: const TextStyle(
-          color: OnlyShroomsTheme.bark,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+        label.toUpperCase(),
+        style: TextStyle(
+          color: OnlyShroomsTheme.bark.withValues(alpha: 0.88),
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
           fontFamily: OnlyShroomsTheme.uiFont,
+          letterSpacing: 0.7,
           height: 1.1,
         ),
       ),
@@ -357,10 +438,30 @@ class StatusPill extends StatelessWidget {
   }
 }
 
+/// Stable identity color for a grzybobranie. Derived only from [id], so every
+/// client that sees the same event paints the same color.
+Color colorForGrzybobranie(String id) {
+  final seed = _grzybobranieColorSeed(id);
+  final hue = (seed * 137.508) % 360.0;
+  return HSLColor.fromAHSL(1, hue, 0.34, 0.38).toColor();
+}
+
+int _grzybobranieColorSeed(String id) {
+  final parsed = int.tryParse(id);
+  if (parsed != null) return parsed.abs();
+
+  var hash = 2166136261;
+  for (final code in id.codeUnits) {
+    hash ^= code;
+    hash = (hash * 16777619) & 0xFFFFFFFF;
+  }
+  return hash & 0x7FFFFFFF;
+}
+
 Color grzybobranieStatusColor(GrzybobranieStatus status) {
   switch (status) {
     case GrzybobranieStatus.planowane:
-      return OnlyShroomsTheme.mist;
+      return const Color(0xFF5E8F78);
     case GrzybobranieStatus.odroczone:
       return OnlyShroomsTheme.amber;
     case GrzybobranieStatus.wToku:
@@ -388,11 +489,13 @@ class ForestListCard extends StatelessWidget {
     super.key,
     required this.child,
     this.accent,
+    this.accentWidth = OnlyShroomsTheme.statusBarWidth,
     this.onTap,
   });
 
   final Widget child;
   final Color? accent;
+  final double accentWidth;
   final VoidCallback? onTap;
 
   @override
@@ -400,26 +503,17 @@ class ForestListCard extends StatelessWidget {
     final content = DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
-          left: BorderSide(color: accent ?? OnlyShroomsTheme.moss, width: 7),
+          left: BorderSide(
+            color: accent ?? OnlyShroomsTheme.moss,
+            width: accentWidth,
+          ),
         ),
       ),
       child: child,
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusMd),
-        boxShadow: [
-          BoxShadow(
-            color: OnlyShroomsTheme.bark.withValues(alpha: 0.1),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
-      ),
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
     );
   }
 }
@@ -514,24 +608,73 @@ class FilterWellButton extends StatelessWidget {
       width: 48,
       height: 48,
       child: Material(
-        color: OnlyShroomsTheme.paper.withValues(alpha: active ? 0.28 : 0.18),
+        color: OnlyShroomsTheme.paper.withValues(alpha: active ? 0.94 : 0.82),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
           side: BorderSide(
-            color: active ? OnlyShroomsTheme.cream : OnlyShroomsTheme.hairline,
+            color: active
+                ? OnlyShroomsTheme.amber
+                : OnlyShroomsTheme.paperBorder,
           ),
         ),
         child: IconButton(
           tooltip: tooltip,
-          color: OnlyShroomsTheme.cream,
+          color: OnlyShroomsTheme.bark,
           onPressed: onPressed,
           icon: Badge(
             isLabelVisible: active,
             smallSize: 8,
-            backgroundColor: OnlyShroomsTheme.inactiveFilterBackground,
+            backgroundColor: OnlyShroomsTheme.clay,
             child: const Icon(Icons.filter_list),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class FieldStampButton extends StatelessWidget {
+  const FieldStampButton({
+    super.key,
+    required this.onPressed,
+    required this.tooltip,
+    required this.label,
+    this.icon = Icons.add,
+    this.compact = false,
+  });
+
+  final VoidCallback onPressed;
+  final String tooltip;
+  final String label;
+  final IconData icon;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) {
+      return SizedBox(
+        width: 52,
+        height: 52,
+        child: Tooltip(
+          message: tooltip,
+          child: FilledButton(
+            onPressed: onPressed,
+            style: FilledButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(52, 52),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Icon(icon),
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      height: 52,
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
       ),
     );
   }
@@ -556,8 +699,8 @@ class DetailMeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: OnlyShroomsTheme.bark.withValues(alpha: 0.62),
-      letterSpacing: 0.7,
+      color: OnlyShroomsTheme.bark.withValues(alpha: 0.58),
+      letterSpacing: 1.1,
       fontWeight: FontWeight.w700,
     );
     final valueStyle = Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -565,20 +708,22 @@ class DetailMeta extends StatelessWidget {
       fontWeight: FontWeight.w500,
     );
     final labelWidget = icon == null
-        ? Text(label, style: labelStyle)
+        ? Text(label.toUpperCase(), style: labelStyle)
         : Row(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Icon(
                 icon,
-                size: 14,
-                color: OnlyShroomsTheme.moss.withValues(alpha: 0.85),
+                size: 13,
+                color: OnlyShroomsTheme.clay.withValues(alpha: 0.9),
               ),
               const SizedBox(width: 6),
-              Flexible(child: Text(label, style: labelStyle)),
+              Flexible(child: Text(label.toUpperCase(), style: labelStyle)),
             ],
           );
     final valueRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: trailing == null ? Text(value, style: valueStyle) : trailing!,
@@ -597,10 +742,15 @@ class DetailMeta extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          SizedBox(width: 152, child: labelWidget),
-          Expanded(child: valueRow),
+          SizedBox(
+            width: 152,
+            child: Align(alignment: Alignment.centerLeft, child: labelWidget),
+          ),
+          Expanded(
+            child: Align(alignment: Alignment.centerLeft, child: valueRow),
+          ),
         ],
       ),
     );
@@ -626,19 +776,12 @@ class CreamPager extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 56,
-      padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
+      height: 52,
+      padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
       decoration: BoxDecoration(
         color: OnlyShroomsTheme.paper,
         borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusMd),
         border: Border.all(color: OnlyShroomsTheme.paperBorder),
-        boxShadow: [
-          BoxShadow(
-            color: OnlyShroomsTheme.bark.withValues(alpha: 0.12),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Row(
         children: [
@@ -647,9 +790,10 @@ class CreamPager extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: OnlyShroomsTheme.bark,
                 fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
               ),
             ),
           ),
@@ -715,36 +859,37 @@ class EmptyForestMessage extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
-          child: ForestGlass(
-            borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusLg),
-            border: Border.all(color: OnlyShroomsTheme.hairline),
-            fill: OnlyShroomsTheme.bark.withValues(alpha: 0.44),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 32,
-                  color: OnlyShroomsTheme.cream.withValues(alpha: 0.85),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: OnlyShroomsTheme.cream,
-                    fontFamily: OnlyShroomsTheme.uiFont,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    height: 1.35,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: OnlyShroomsTheme.paper,
+              borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusLg),
+              border: Border.all(color: OnlyShroomsTheme.paperBorder),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 28,
+                    color: OnlyShroomsTheme.moss.withValues(alpha: 0.85),
                   ),
-                ),
-                if (action != null) ...[
-                  const SizedBox(height: 14),
-                  action!,
+                  const SizedBox(height: 10),
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: OnlyShroomsTheme.bark,
+                      fontFamily: OnlyShroomsTheme.uiFont,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    ),
+                  ),
+                  if (action != null) ...[const SizedBox(height: 14), action!],
                 ],
-              ],
+              ),
             ),
           ),
         ),

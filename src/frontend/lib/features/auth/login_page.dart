@@ -152,7 +152,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
     final compact = context.isCompact;
-    final cream = OnlyShroomsTheme.cream;
+    final ink = OnlyShroomsTheme.bark;
 
     // Keep height + fade in sync so the centered column eases instead of jumping.
     const swapDuration = Duration(milliseconds: 360);
@@ -178,7 +178,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       'OnlyShrooms',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                        color: cream,
+                        color: ink,
                         fontWeight: FontWeight.w600,
                         letterSpacing: -0.4,
                         fontSize: compact ? 34 : null,
@@ -189,7 +189,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       'Grzybobrania z Twoją ekipą',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: cream.withValues(alpha: 0.8),
+                        color: ink.withValues(alpha: 0.72),
                       ),
                     ),
                     const SizedBox(height: 22),
@@ -232,7 +232,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   children: [
                                     Expanded(
                                       child: Divider(
-                                        color: cream.withValues(alpha: 0.4),
+                                        color: ink.withValues(alpha: 0.18),
                                       ),
                                     ),
                                     Padding(
@@ -242,19 +242,19 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       child: Text(
                                         'lub',
                                         style: TextStyle(
-                                          color: cream.withValues(alpha: 0.7),
+                                          color: ink.withValues(alpha: 0.62),
                                         ),
                                       ),
                                     ),
                                     Expanded(
                                       child: Divider(
-                                        color: cream.withValues(alpha: 0.4),
+                                        color: ink.withValues(alpha: 0.18),
                                       ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 24),
-                                FilledButton.icon(
+                                OutlinedButton.icon(
                                   onPressed: auth.busy
                                       ? null
                                       : () async {
@@ -272,17 +272,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     padding: EdgeInsets.symmetric(vertical: 14),
                                     child: Text('Zaloguj przez Google'),
                                   ),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: OnlyShroomsTheme.paper,
-                                    foregroundColor: OnlyShroomsTheme.bark,
-                                  ),
                                 ),
                               ],
                               if (auth.busy) ...[
                                 const SizedBox(height: 16),
                                 const Center(
                                   child: CircularProgressIndicator(
-                                    color: OnlyShroomsTheme.cream,
+                                    color: OnlyShroomsTheme.moss,
                                   ),
                                 ),
                               ],
@@ -302,7 +298,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   Widget _buildPanel(bool busy) {
-    final cream = OnlyShroomsTheme.cream;
+    final ink = OnlyShroomsTheme.bark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -314,7 +310,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           },
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: cream,
+            color: ink,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -357,7 +353,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               onPressed: busy ? null : () => _switchPanel(AuthPanel.forgot),
               child: Text(
                 'Nie pamiętam hasła',
-                style: TextStyle(color: cream.withValues(alpha: 0.85)),
+                style: TextStyle(color: ink.withValues(alpha: 0.78)),
               ),
             ),
           )
@@ -369,7 +365,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             child: Text(
               'Podaj e-mail powiązany z kontem.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: cream.withValues(alpha: 0.85)),
+              style: TextStyle(color: ink.withValues(alpha: 0.78)),
             ),
           ),
         if (_localError != null) ...[
@@ -405,7 +401,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
             child: Text(
               _localSuccess!,
-              style: TextStyle(color: cream, fontWeight: FontWeight.w500),
+              style: TextStyle(color: ink, fontWeight: FontWeight.w500),
               textAlign: TextAlign.center,
             ),
           ),
@@ -421,7 +417,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 },
           style: FilledButton.styleFrom(
             backgroundColor: OnlyShroomsTheme.moss,
-            foregroundColor: cream,
+            foregroundColor: OnlyShroomsTheme.cream,
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -434,12 +430,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         ),
         const SizedBox(height: 8),
         if (_panel == AuthPanel.login)
-          FilledButton(
+          OutlinedButton(
             onPressed: busy ? null : () => _switchPanel(AuthPanel.register),
-            style: FilledButton.styleFrom(
-              backgroundColor: OnlyShroomsTheme.paper,
-              foregroundColor: OnlyShroomsTheme.bark,
-            ),
             child: const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Text('Załóż konto e-mail'),
@@ -450,7 +442,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             onPressed: busy ? null : () => _switchPanel(AuthPanel.login),
             child: Text(
               'Wróć do logowania',
-              style: TextStyle(color: cream.withValues(alpha: 0.85)),
+              style: TextStyle(color: ink.withValues(alpha: 0.78)),
             ),
           ),
       ],

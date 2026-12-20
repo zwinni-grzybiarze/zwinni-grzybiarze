@@ -14,7 +14,7 @@ class PasswordChecklist extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final cream = OnlyShroomsTheme.cream;
+    final ink = OnlyShroomsTheme.bark;
     final checks = PasswordRules.checklist(password, confirm: confirm);
 
     return Padding(
@@ -39,7 +39,7 @@ class PasswordChecklist extends StatelessWidget {
                     child: Text(
                       check.label,
                       style: TextStyle(
-                        color: cream.withValues(alpha: check.ok ? 0.85 : 0.95),
+                        color: ink.withValues(alpha: check.ok ? 0.72 : 0.9),
                         fontSize: 13,
                         fontWeight: check.ok
                             ? FontWeight.w400

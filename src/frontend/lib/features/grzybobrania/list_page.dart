@@ -56,47 +56,12 @@ class _GrzybobraniaListPageState extends ConsumerState<GrzybobraniaListPage> {
         page != null &&
         page.content.isNotEmpty;
 
-    final addButton = compact
-        ? SizedBox(
-            width: 56,
-            height: 56,
-            child: IconButton.filled(
-              tooltip: 'Nowe grzybobranie',
-              onPressed: () => context.push('/grzybobrania/new'),
-              style: IconButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(56, 56),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: OnlyShroomsTheme.moss,
-                foregroundColor: OnlyShroomsTheme.cream,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    OnlyShroomsTheme.radiusMd,
-                  ),
-                ),
-              ),
-              icon: const Icon(Icons.add),
-            ),
-          )
-        : SizedBox(
-            height: 56,
-            child: FilledButton.icon(
-              onPressed: () => context.push('/grzybobrania/new'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 56),
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                backgroundColor: OnlyShroomsTheme.moss,
-                foregroundColor: OnlyShroomsTheme.cream,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    OnlyShroomsTheme.radiusMd,
-                  ),
-                ),
-              ),
-              icon: const Icon(Icons.add),
-              label: const Text('Nowe grzybobranie'),
-            ),
-          );
+    final addButton = FieldStampButton(
+      compact: compact,
+      tooltip: 'Nowe grzybobranie',
+      label: 'Nowe grzybobranie',
+      onPressed: () => context.push('/grzybobrania/new'),
+    );
 
     return Scaffold(
       body: AdaptivePage(
@@ -249,7 +214,8 @@ class _GrzybobranieTile extends StatelessWidget {
     final iconColor = OnlyShroomsTheme.moss.withValues(alpha: 0.8);
 
     return ForestListCard(
-      accent: status == null ? null : grzybobranieStatusColor(status),
+      accent: colorForGrzybobranie(item.id),
+      accentWidth: OnlyShroomsTheme.forageBarWidth,
       onTap: () => context.push('/grzybobrania/${item.id}'),
       child: Padding(
         padding: EdgeInsets.symmetric(
@@ -271,7 +237,7 @@ class _GrzybobranieTile extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: OnlyShroomsTheme.bark,
                       fontWeight: FontWeight.w600,
-                      fontSize: compact ? 15 : 16,
+                      fontSize: compact ? 16 : 17,
                     ),
                   ),
                   if (item.lokalizacja != null &&

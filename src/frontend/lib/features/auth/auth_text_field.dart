@@ -20,7 +20,6 @@ class AuthTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cream = OnlyShroomsTheme.cream;
     final bark = OnlyShroomsTheme.bark;
 
     return TextField(
@@ -49,7 +48,7 @@ class AuthTextField extends StatelessWidget {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
-          borderSide: BorderSide(color: cream.withValues(alpha: 0.35)),
+          borderSide: const BorderSide(color: OnlyShroomsTheme.paperBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),

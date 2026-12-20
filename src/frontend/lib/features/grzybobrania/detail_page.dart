@@ -342,6 +342,7 @@ class _OverviewTab extends ConsumerWidget {
     return AdaptivePage(
       child: SingleChildScrollView(
         child: PaperPanel(
+          accent: colorForGrzybobranie(g.id),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -511,7 +512,7 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                             zadanie.nazwa,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
                           subtitle: status == null
                               ? const Text('Bez statusu')
@@ -657,7 +658,7 @@ class _MembersTab extends ConsumerWidget {
                     ),
                     title: Text(
                       m.displayName,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 4),

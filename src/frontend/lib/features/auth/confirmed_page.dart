@@ -54,7 +54,7 @@ class _ConfirmedPageState extends ConsumerState<ConfirmedPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cream = OnlyShroomsTheme.cream;
+    final ink = OnlyShroomsTheme.bark;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -69,14 +69,14 @@ class _ConfirmedPageState extends ConsumerState<ConfirmedPage> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const CircularProgressIndicator(
-                            color: OnlyShroomsTheme.cream,
+                            color: OnlyShroomsTheme.moss,
                           ),
                           const SizedBox(height: 16),
                           Text(
                             'Potwierdzanie adresu e-mail…',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: cream.withValues(alpha: 0.9),
+                              color: ink.withValues(alpha: 0.82),
                             ),
                           ),
                         ],
@@ -93,7 +93,7 @@ class _ConfirmedPageState extends ConsumerState<ConfirmedPage> {
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.headlineMedium
                                 ?.copyWith(
-                                  color: cream,
+                                  color: ink,
                                   fontWeight: FontWeight.w600,
                                 ),
                           ),
@@ -105,16 +105,12 @@ class _ConfirmedPageState extends ConsumerState<ConfirmedPage> {
                                 : 'Możesz się teraz zalogować adresem e-mail i hasłem.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: cream.withValues(alpha: 0.85),
+                              color: ink.withValues(alpha: 0.78),
                             ),
                           ),
                           const SizedBox(height: 24),
                           FilledButton(
                             onPressed: () => context.go('/login'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: OnlyShroomsTheme.moss,
-                              foregroundColor: cream,
-                            ),
                             child: const Text('Przejdź do logowania'),
                           ),
                         ],

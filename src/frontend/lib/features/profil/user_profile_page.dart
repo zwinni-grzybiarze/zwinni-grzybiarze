@@ -36,7 +36,7 @@ class UserProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(_userProfileProvider(userId));
     final me = ref.watch(authControllerProvider).user;
-    final cream = OnlyShroomsTheme.cream;
+    final ink = OnlyShroomsTheme.bark;
     final isSelf = me?.id == userId;
     final canDelete = me?.isAdmin == true && !isSelf;
     final loadedUser = async.valueOrNull;
@@ -80,7 +80,7 @@ class UserProfilePage extends ConsumerWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: cream.withValues(alpha: 0.45),
+                          color: OnlyShroomsTheme.moss.withValues(alpha: 0.45),
                           width: 1.5,
                         ),
                       ),
@@ -102,7 +102,7 @@ class UserProfilePage extends ConsumerWidget {
                       user.displayName,
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(color: cream, fontWeight: FontWeight.w600),
+                          ?.copyWith(color: ink, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 10),
                     UserRoleBadge(rola: effectiveRole),
@@ -111,7 +111,7 @@ class UserProfilePage extends ConsumerWidget {
                       Text(
                         email,
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: cream.withValues(alpha: 0.85)),
+                        style: TextStyle(color: ink.withValues(alpha: 0.78)),
                       ),
                     ],
                     if (user.pendingEmail != null)
@@ -120,9 +120,7 @@ class UserProfilePage extends ConsumerWidget {
                         child: Text(
                           'Oczekujące potwierdzenie: ${user.pendingEmail}',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: cream.withValues(alpha: 0.85),
-                          ),
+                          style: TextStyle(color: ink.withValues(alpha: 0.78)),
                         ),
                       ),
                   ],

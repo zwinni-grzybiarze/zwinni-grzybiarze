@@ -79,11 +79,11 @@ class _LoadingView extends StatelessWidget {
     return const Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CircularProgressIndicator(color: OnlyShroomsTheme.cream),
+        CircularProgressIndicator(color: OnlyShroomsTheme.moss),
         SizedBox(height: 24),
         Text(
           'Logowanie…',
-          style: TextStyle(color: OnlyShroomsTheme.cream, fontSize: 16),
+          style: TextStyle(color: OnlyShroomsTheme.bark, fontSize: 16),
         ),
       ],
     );
@@ -110,7 +110,7 @@ class _ErrorView extends StatelessWidget {
         Text(
           'Logowanie nie powiodło się',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: OnlyShroomsTheme.cream,
+            color: OnlyShroomsTheme.bark,
             fontWeight: FontWeight.w600,
           ),
           textAlign: TextAlign.center,
@@ -119,20 +119,16 @@ class _ErrorView extends StatelessWidget {
         Text(
           error,
           style: TextStyle(
-            color: OnlyShroomsTheme.cream.withValues(alpha: 0.9),
+            color: OnlyShroomsTheme.bark.withValues(alpha: 0.82),
             fontSize: 13,
           ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 24),
-        FilledButton.icon(
+        OutlinedButton.icon(
           onPressed: () => context.go('/login'),
           icon: const Icon(Icons.arrow_back),
           label: const Text('Wróć do logowania'),
-          style: FilledButton.styleFrom(
-            backgroundColor: OnlyShroomsTheme.paper,
-            foregroundColor: OnlyShroomsTheme.bark,
-          ),
         ),
       ],
     );
