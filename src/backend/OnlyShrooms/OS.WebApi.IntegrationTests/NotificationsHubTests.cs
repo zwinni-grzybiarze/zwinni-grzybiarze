@@ -53,6 +53,19 @@ public sealed class NotificationsHubTests
     }
 
     [TestMethod]
+    public async Task Negotiate_WithAccessTokenQuery_ReturnsOk()
+    {
+        using var client = _factory.CreateClient();
+        var jwt = CreateJwtForUser(42);
+
+        var response = await client.PostAsync(
+            $"/hubs/notifications/negotiate?negotiateVersion=1&access_token={Uri.EscapeDataString(jwt)}",
+            content: null);
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [TestMethod]
     public async Task JoinUser_UsesClaimUserId_NotClientInput()
     {
         var groups = new TrackingGroupManager();

@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.WebSockets;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -27,6 +29,53 @@ public sealed class ChatHubTests
 
     [ClassCleanup]
     public static void ClassCleanup() => _factory.Dispose();
+
+    [TestMethod]
+    public async Task Negotiate_Anonymous_ReturnsUnauthorized()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.PostAsync("/hubs/chat/negotiate?negotiateVersion=1", content: null);
+
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Negotiate_WithAccessTokenQuery_ReturnsOk()
+    {
+        var (_, token) = await _factory.CreateConfirmedUserAsync();
+        using var client = _factory.CreateClient();
+
+        var response = await client.PostAsync(
+            $"/hubs/chat/negotiate?negotiateVersion=1&access_token={Uri.EscapeDataString(token)}",
+            content: null);
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task WebSocket_WithAccessTokenQuery_Connects()
+    {
+        var (_, token) = await _factory.CreateConfirmedUserAsync();
+        using var client = _factory.CreateClient();
+        var negotiate = await client.PostAsync(
+            $"/hubs/chat/negotiate?negotiateVersion=1&access_token={Uri.EscapeDataString(token)}",
+            content: null);
+        Assert.AreEqual(HttpStatusCode.OK, negotiate.StatusCode);
+
+        await using var body = await negotiate.Content.ReadAsStreamAsync();
+        using var json = await JsonDocument.ParseAsync(body);
+        var connectionToken = json.RootElement.GetProperty("connectionToken").GetString();
+        Assert.IsFalse(string.IsNullOrEmpty(connectionToken));
+
+        var wsClient = _factory.Server.CreateWebSocketClient();
+        var uri = new Uri(
+            $"ws://localhost/hubs/chat?id={Uri.EscapeDataString(connectionToken)}&access_token={Uri.EscapeDataString(token)}");
+        using var socket = await wsClient.ConnectAsync(uri, CancellationToken.None);
+
+        Assert.AreEqual(WebSocketState.Open, socket.State);
+        await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None);
+    }
 
     [TestMethod]
     public async Task JoinRoom_RoomIdTooLong_ThrowsHubException()
