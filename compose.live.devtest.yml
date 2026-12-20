@@ -1,13 +1,19 @@
 # Parallel test instance beside compose.live.yml (develop on :18080).
 # Deploy: ./deploy-live.sh --devtest
 #
-# cloudflared → grzyby-test.ohmmycode.dev → 127.0.0.1:21370 → onlyshrooms-devtest:8080
+# cloudflared → grzyby-test.ohmmycode.dev → onlyshrooms-devtest:8080
 # Host loopback check: http://127.0.0.1:21370/
 #
+# Seed admin (host):
+#   docker compose -p onlyshrooms-devtest -f compose.live.devtest.yml --profile admin-seed run --rm admin-seed
+#
+# Service name must stay unique on the shared `proxy` network. Compose
+# registers the service name as a DNS alias; reusing `onlyshrooms` makes
+# cloudflared round-robin live and test, which mixes the two SQLite volumes.
 # Shares .env secrets; overrides Frontend__Url; separate SQLite volume.
 
 services:
-  onlyshrooms:
+  onlyshrooms-devtest:
     image: ${ONLYSHROOMS_IMAGE:-onlyshrooms-devtest}
     container_name: onlyshrooms-devtest
     env_file:
@@ -21,8 +27,26 @@ services:
     ports:
       - "127.0.0.1:21370:8080"
     networks:
-      - proxy
+      proxy:
+        aliases:
+          - onlyshrooms-devtest
     restart: unless-stopped
+
+  admin-seed:
+    image: python:3.13-alpine
+    profiles:
+      - admin-seed
+    env_file:
+      - .env
+    environment:
+      ADMIN_SEED_EMAIL: ${ADMIN_SEED_EMAIL:-}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-}
+      ADMIN_SEED_FIRST_NAME: ${ADMIN_SEED_FIRST_NAME:-Development}
+      ADMIN_SEED_LAST_NAME: ${ADMIN_SEED_LAST_NAME:-Admin}
+    volumes:
+      - onlyshrooms-devtest-data:/data
+      - ./scripts/seed-admin.py:/seed-admin.py:ro
+    entrypoint: ["python", "/seed-admin.py"]
 
 volumes:
   onlyshrooms-devtest-data:
