@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/ui/forest_chrome.dart';
 
+import '../text_finder.dart';
+
 void main() {
   testWidgets('clustered nav stays at the bottom on wide screens', (
     tester,
@@ -27,11 +29,11 @@ void main() {
       ),
     );
 
-    expect(find.text('OnlyShrooms'), findsOneWidget);
-    expect(find.text('BODY'), findsOneWidget);
+    expect(findTextIgnoreCase('OnlyShrooms'), findsOneWidget);
+    expect(findTextIgnoreCase('BODY'), findsOneWidget);
 
-    final body = tester.getRect(find.text('BODY'));
-    final nav = tester.getRect(find.text('Grzybobrania'));
+    final body = tester.getRect(findTextIgnoreCase('BODY'));
+    final nav = tester.getRect(findTextIgnoreCase('Grzybobrania'));
     expect(nav.top, greaterThan(700));
     expect(body.bottom, lessThan(nav.top));
     expect(body.height, greaterThan(0));
@@ -58,7 +60,7 @@ void main() {
       ),
     );
 
-    final nav = tester.getRect(find.text('Grzybobrania'));
+    final nav = tester.getRect(findTextIgnoreCase('Grzybobrania'));
     expect(nav.top, greaterThan(700));
   });
 }

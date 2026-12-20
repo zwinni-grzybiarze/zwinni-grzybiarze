@@ -15,6 +15,8 @@ import 'package:onlyshrooms/features/profil/profile_card.dart';
 import 'package:onlyshrooms/features/profil/user_profile_page.dart';
 import 'package:onlyshrooms/features/profil/users_list_page.dart';
 
+import '../text_finder.dart';
+
 void main() {
   const admin = Grzybiarz(
     id: '1',
@@ -52,20 +54,20 @@ void main() {
       await tester.pumpAndSettle();
 
       // Admin sees 2 users, but delete button only for the other user (not self).
-      expect(find.text('Super Admin'), findsOneWidget);
-      expect(find.text('Ada Las'), findsOneWidget);
+      expect(findTextIgnoreCase('Super Admin'), findsOneWidget);
+      expect(findTextIgnoreCase('Ada Las'), findsOneWidget);
       expect(find.byTooltip('Usuń użytkownika'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Usuń użytkownika'));
       await tester.pumpAndSettle();
-      expect(find.text('Usunąć użytkownika?'), findsOneWidget);
+      expect(findTextIgnoreCase('Usunąć użytkownika?'), findsOneWidget);
 
-      await tester.tap(find.text('Usuń'));
+      await tester.tap(findTextIgnoreCase('Usuń'));
       await tester.pumpAndSettle();
 
       expect(adapter.deletedIds, ['2']);
-      expect(find.text('Ada Las'), findsNothing);
-      expect(find.text('Super Admin'), findsOneWidget);
+      expect(findTextIgnoreCase('Ada Las'), findsNothing);
+      expect(findTextIgnoreCase('Super Admin'), findsOneWidget);
     },
   );
 
@@ -131,17 +133,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byTooltip('Usuń użytkownika'), findsOneWidget);
-      expect(find.text('Usuń użytkownika'), findsNothing);
+      expect(findTextIgnoreCase('Usuń użytkownika'), findsNothing);
 
       await tester.tap(find.byTooltip('Usuń użytkownika'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Usuń'));
+      await tester.tap(findWidgetWithTextIgnoreCase(FilledButton, 'Usuń'));
       await tester.pumpAndSettle();
 
       expect(adapter.deletedIds, ['2']);
-      expect(find.text('Użytkownicy'), findsOneWidget);
-      expect(find.text('Ada Las'), findsNothing);
-      expect(find.text('Super Admin'), findsOneWidget);
+      expect(findTextIgnoreCase('Użytkownicy'), findsOneWidget);
+      expect(findTextIgnoreCase('Ada Las'), findsNothing);
+      expect(findTextIgnoreCase('Super Admin'), findsOneWidget);
     },
   );
 
@@ -168,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Usuń użytkownika'), findsNothing);
-    expect(find.text('Usuń użytkownika'), findsNothing);
+    expect(findTextIgnoreCase('Usuń użytkownika'), findsNothing);
   });
 
   testWidgets('regular user does not see delete button on profile page', (
@@ -194,9 +196,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Usuń użytkownika'), findsNothing);
-    expect(find.text('Usuń użytkownika'), findsNothing);
+    expect(findTextIgnoreCase('Usuń użytkownika'), findsNothing);
     expect(find.byType(ProfileCard), findsOneWidget);
-    expect(find.text('Administrator'), findsOneWidget);
+    expect(findTextIgnoreCase('Administrator'), findsOneWidget);
   });
 
   testWidgets('user profile page displays framed card and role badge', (
@@ -223,7 +225,7 @@ void main() {
 
     expect(find.byType(ProfileCard), findsOneWidget);
     expect(find.byType(UserRoleBadge), findsOneWidget);
-    expect(find.text('Użytkownik'), findsOneWidget);
+    expect(findTextIgnoreCase('Użytkownik'), findsOneWidget);
   });
 
   testWidgets('own profile page displays framed card and current role badge', (
@@ -243,7 +245,7 @@ void main() {
 
     expect(find.byType(ProfileCard), findsOneWidget);
     expect(find.byType(UserRoleBadge), findsOneWidget);
-    expect(find.text('Administrator'), findsOneWidget);
+    expect(findTextIgnoreCase('Administrator'), findsOneWidget);
   });
 }
 

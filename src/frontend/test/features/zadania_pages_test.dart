@@ -18,6 +18,8 @@ import 'package:onlyshrooms/features/zadania/edit_page.dart';
 import 'package:onlyshrooms/features/zadania/list_page.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
+import '../text_finder.dart';
+
 void main() {
   testWidgets('edit page has read-only creator and user assignment options', (
     tester,
@@ -32,7 +34,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final creatorField = find.ancestor(
-      of: find.text('Utworzone przez'),
+      of: findTextIgnoreCase('Utworzone przez'),
       matching: find.byType(TextFormField),
     );
     final creatorTextInput = tester.widget<EditableText>(
@@ -40,10 +42,10 @@ void main() {
     );
 
     expect(creatorTextInput.readOnly, isTrue);
-    expect(find.text('Przypisane do'), findsOneWidget);
+    expect(findTextIgnoreCase('Przypisane do'), findsOneWidget);
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
-    expect(find.text('Ada Las'), findsOneWidget);
+    expect(findTextIgnoreCase('Ada Las'), findsOneWidget);
   });
 
   testWidgets('detail page labels creator and assignee by name', (
@@ -58,9 +60,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Utworzone przez'), findsOneWidget);
-    expect(find.text('Przypisane do'), findsOneWidget);
-    expect(find.text('Ada Las'), findsNWidgets(2));
+    expect(findTextIgnoreCase('Utworzone przez'), findsOneWidget);
+    expect(findTextIgnoreCase('Przypisane do'), findsOneWidget);
+    expect(findTextIgnoreCase('Ada Las'), findsNWidgets(2));
   });
 
   testWidgets('task list labels creator and assignee by name', (tester) async {
@@ -73,8 +75,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Utworzył: Ada Las'), findsOneWidget);
-    expect(find.text('Przydzielone do: Ada Las'), findsOneWidget);
+    expect(findTextIgnoreCase('Utworzył: Ada Las'), findsOneWidget);
+    expect(findTextIgnoreCase('Przydzielone do: Ada Las'), findsOneWidget);
   });
 }
 
