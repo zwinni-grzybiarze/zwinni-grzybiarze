@@ -22,6 +22,9 @@ bld/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
+# Dart sources live under lib/data/logs; keep that folder tracked.
+!src/frontend/lib/data/logs/
+!src/frontend/lib/data/logs/**
 
 # .NET Core
 project.lock.json
