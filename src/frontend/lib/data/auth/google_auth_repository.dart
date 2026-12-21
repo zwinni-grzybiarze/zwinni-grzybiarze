@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:onlyshrooms/core/api_exception.dart';
 import 'package:onlyshrooms/core/config.dart';
 import 'package:onlyshrooms/data/auth/auth_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
@@ -78,9 +79,7 @@ class GoogleAuthRepository implements AuthRepository {
         data: {'code': code},
       );
     } on DioException catch (e) {
-      throw StateError(
-        _dioMessage(e, 'Logowanie przez Google nie powiodło się.'),
-      );
+      throw ApiException.fromDio(e, 'Logowanie przez Google nie powiodło się.');
     }
     final token = exchange.data?['token'] as String?;
     if (token == null || token.isEmpty) {
@@ -108,7 +107,7 @@ class GoogleAuthRepository implements AuthRepository {
         },
       );
     } on DioException catch (e) {
-      throw StateError(_dioMessage(e, 'Rejestracja nie powiodła się.'));
+      throw ApiException.fromDio(e, 'Rejestracja nie powiodła się.');
     }
   }
 
@@ -120,8 +119,9 @@ class GoogleAuthRepository implements AuthRepository {
         data: {'token': token},
       );
     } on DioException catch (e) {
-      throw StateError(
-        _dioMessage(e, 'Link potwierdzenia jest nieprawidłowy lub wygasł.'),
+      throw ApiException.fromDio(
+        e,
+        'Link potwierdzenia jest nieprawidłowy lub wygasł.',
       );
     }
   }
@@ -143,7 +143,7 @@ class GoogleAuthRepository implements AuthRepository {
       }
       await _persistTokenAndLoadMe(token, email: data?['email'] as String?);
     } on DioException catch (e) {
-      throw StateError(_dioMessage(e, 'Logowanie nie powiodło się.'));
+      throw ApiException.fromDio(e, 'Logowanie nie powiodło się.');
     }
   }
 
@@ -155,7 +155,7 @@ class GoogleAuthRepository implements AuthRepository {
         data: {'email': email},
       );
     } on DioException catch (e) {
-      throw StateError(_dioMessage(e, 'Nie udało się wysłać resetu hasła.'));
+      throw ApiException.fromDio(e, 'Nie udało się wysłać resetu hasła.');
     }
   }
 
@@ -170,7 +170,7 @@ class GoogleAuthRepository implements AuthRepository {
         data: {'token': token, 'newPassword': newPassword},
       );
     } on DioException catch (e) {
-      throw StateError(_dioMessage(e, 'Reset hasła nie powiódł się.'));
+      throw ApiException.fromDio(e, 'Reset hasła nie powiódł się.');
     }
   }
 
@@ -195,7 +195,7 @@ class GoogleAuthRepository implements AuthRepository {
       _controller.add(_user);
       return _user!;
     } on DioException catch (e) {
-      throw StateError(_dioMessage(e, 'Nie udało się zaktualizować profilu.'));
+      throw ApiException.fromDio(e, 'Nie udało się zaktualizować profilu.');
     }
   }
 
@@ -228,7 +228,7 @@ class GoogleAuthRepository implements AuthRepository {
       if (status == 401 || status == 403 || status == 404) {
         _user = null;
         await _storage.delete(key: _jwtKey);
-        throw StateError('Sesja jest nieprawidłowa lub wygasła.');
+        throw ApiException.fromDio(e, 'Sesja jest nieprawidłowa lub wygasła.');
       }
       // Fall through to JWT claims only on transient network / 5xx errors.
     }
@@ -289,15 +289,6 @@ class GoogleAuthRepository implements AuthRepository {
     } catch (_) {
       return null;
     }
-  }
-
-  static String _dioMessage(DioException e, String fallback) {
-    final data = e.response?.data;
-    if (data is Map) {
-      final message = data['message'] ?? data['detail'] ?? data['title'];
-      if (message is String && message.trim().isNotEmpty) return message;
-    }
-    return fallback;
   }
 
   void dispose() {

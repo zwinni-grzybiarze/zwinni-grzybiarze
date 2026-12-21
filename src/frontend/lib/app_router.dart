@@ -14,7 +14,10 @@ import 'package:onlyshrooms/features/grzybobrania/list_page.dart';
 import 'package:onlyshrooms/features/profil/profil_page.dart';
 import 'package:onlyshrooms/features/profil/user_profile_page.dart';
 import 'package:onlyshrooms/features/profil/users_list_page.dart';
+import 'package:onlyshrooms/core/event_id.dart';
 import 'package:onlyshrooms/features/shell/main_shell.dart';
+import 'package:onlyshrooms/features/zarzadzanie/log_viewer_page.dart';
+import 'package:onlyshrooms/features/zarzadzanie/management_page.dart';
 import 'package:onlyshrooms/features/zadania/detail_page.dart';
 import 'package:onlyshrooms/features/zadania/edit_page.dart';
 import 'package:onlyshrooms/features/zadania/list_page.dart';
@@ -54,6 +57,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         return null;
       }
       if (!current.isSignedIn) return '/login';
+      if (matched.startsWith('/zarzadzanie') && current.user?.isAdmin != true) {
+        return '/profil';
+      }
       return null;
     },
     routes: [
@@ -142,7 +148,27 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/zarzadzanie',
+                builder: (context, state) => const ManagementPage(),
+              ),
+            ],
+          ),
         ],
+      ),
+      GoRoute(
+        path: '/zarzadzanie/logi/:year/:month/:day/:source',
+        pageBuilder: (context, state) => noTransitionPage(
+          state: state,
+          child: LogViewerPage(
+            year: state.pathParameters['year']!,
+            month: state.pathParameters['month']!,
+            day: state.pathParameters['day']!,
+            source: state.pathParameters['source']!,
+          ),
+        ),
       ),
       GoRoute(
         path: '/uzytkownicy',
@@ -218,7 +244,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      body: Center(child: Text('Nie znaleziono: ${state.error}')),
+      body: Center(
+        child: Text('Nie znaleziono strony. Kod: ${createEventId()}'),
+      ),
     ),
   );
 });

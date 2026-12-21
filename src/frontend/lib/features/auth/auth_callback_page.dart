@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 
 /// Landing page for the OAuth redirect (`/auth/callback`).
@@ -44,7 +45,7 @@ class _AuthCallbackPageState extends ConsumerState<AuthCallbackPage> {
 
       if (mounted) context.go('/');
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = formatUserFacingError(e));
     }
   }
 

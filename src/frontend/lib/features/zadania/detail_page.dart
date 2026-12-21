@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
@@ -50,7 +51,7 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
     try {
       _grzybiarze = await ref.read(grzybiarzRepositoryProvider).list();
     } catch (error) {
-      _grzybiarzeError = error;
+      _grzybiarzeError = formatUserFacingError(error);
     }
     if (!mounted) return;
     setState(() {});
@@ -77,7 +78,7 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _grzybobranieError = error;
+        _grzybobranieError = formatUserFacingError(error);
         _grzybobranieLoading = false;
       });
     }
@@ -126,7 +127,7 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
       body: ctrl.detailLoading
           ? const Center(child: CircularProgressIndicator())
           : z == null
-          ? const Center(child: Text('Nie znaleziono'))
+          ? Center(child: Text(ctrl.error ?? 'Nie znaleziono'))
           : _OverviewTab(
               itemId: z.id,
               grzybobranieName: _grzybobranieName,

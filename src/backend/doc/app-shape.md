@@ -58,6 +58,8 @@ Services and repositories are registered as scoped dependencies through `AddOsSe
 - Public request and response types belong in `OS.WebApiDto`; use data annotations for request-shape validation. Keep wire enum names stable: JSON serializes enums as strings, with current enum member names (for example `PLANOWANE` and `W_TOKU`).
 - Keep API mapping in `OS.WebApi/Mapping` (Mapperly is already used). Persistence mapping belongs separately in `OS.Repository/Mapping`.
 - `ValidationFailedException` represents a business/input validation failure. The registered exception handler writes it as HTTP 400 Problem Details. Missing resources normally use 404, not this exception.
+- Every request gets an 8-character hex `eventId`. Responses include `X-Event-Id`; Problem Details also include `eventId`. Unexpected 500 bodies stay generic and must not include exception text.
+- File logs live under `Logging:Directory` as `YYYY/MM/DD/front.log`, `back.log`, and `database.log`. File sinks keep Warning+ for 30 days. Database categories go to `database.log`; other backend events go to `back.log`.
 - Do not add broad catches or convert unexpected failures into success-shaped responses. Add endpoint behavior to integration tests.
 
 ### Current routes and auth
@@ -69,6 +71,8 @@ Services and repositories are registered as scoped dependencies through `AddOsSe
 | `GrzybiarzController` | `/api/grzybiarze` | `[Authorize]` on controller; list, current user, get by ID |
 | `ChatController` | `/api/chat/rooms/{roomId}/messages` | Chat history |
 | `AuthController` | `/api/auth` | Login, registration, Google callback, and email confirmation/reset flows; actions are explicitly `[AllowAnonymous]` |
+| `FrontendLogsController` | `/api/logs/frontend` | Anonymous, rate-limited ingest of frontend Warning+ events into `front.log` |
+| `AdminLogsController` | `/api/admin/logs` | Admin-only list/view/download of daily `front` / `back` / `database` logs |
 
 `Program.cs` configures JWT bearer authentication, Google OAuth, and authorization middleware. Authorization is **not globally required** by the host; current authorization attributes are endpoint-specific. Check the target controller and intended product behavior before adding/changing authorization—do not assume all current routes require authentication. The chat hub at `/hubs/chat` uses SignalR and currently derives sender identity from connection query parameters; its source explicitly marks that identity as temporary and not security-trusted. Do not copy that identity mechanism for new authenticated features.
 

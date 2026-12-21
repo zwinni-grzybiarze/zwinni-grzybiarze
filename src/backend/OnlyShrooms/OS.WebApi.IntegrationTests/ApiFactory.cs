@@ -22,17 +22,21 @@ public class ApiFactory : WebApplicationFactory<Program>
     private const string TestAuthScheme = "Test";
     private const string TestJwtSecret = "integration-tests-jwt-secret-at-least-32-bytes";
     private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"os-tests-{Guid.NewGuid():N}.db");
+    private readonly string _logDirectory = Path.Combine(Path.GetTempPath(), $"os-tests-logs-{Guid.NewGuid():N}");
     public RecordingEmailSender Emails { get; } = new();
+    public string LogDirectory => _logDirectory;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseSetting("hostBuilder:reloadConfigOnChange", "false");
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={_databasePath}");
         builder.UseSetting("Jwt:Secret", TestJwtSecret);
         builder.UseSetting("Frontend:Url", "http://localhost:8080");
         builder.UseSetting("Authentication:Google:ClientId", "test-google-client-id");
         builder.UseSetting("Authentication:Google:ClientSecret", "test-google-client-secret");
         builder.UseSetting("Frontend:Url", "http://localhost:8080");
+        builder.UseSetting("Logging:Directory", _logDirectory);
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IEmailSender>();
@@ -97,22 +101,30 @@ public class ApiFactory : WebApplicationFactory<Program>
                     File.Delete(path);
                 }
             }
+
+            if (Directory.Exists(_logDirectory))
+            {
+                Directory.Delete(_logDirectory, recursive: true);
+            }
         }
     }
 
     public sealed class AuthenticatedApiFactory(string? email = null) : WebApplicationFactory<Program>
     {
         private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"os-tests-auth-{Guid.NewGuid():N}.db");
+        private readonly string _logDirectory = Path.Combine(Path.GetTempPath(), $"os-tests-auth-logs-{Guid.NewGuid():N}");
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
+            builder.UseSetting("hostBuilder:reloadConfigOnChange", "false");
             builder.UseSetting("ConnectionStrings:Default", $"Data Source={_databasePath}");
             builder.UseSetting("Jwt:Secret", TestJwtSecret);
             builder.UseSetting("Frontend:Url", "http://localhost:8080");
             builder.UseSetting("Authentication:Google:ClientId", "test-google-client-id");
             builder.UseSetting("Authentication:Google:ClientSecret", "test-google-client-secret");
             builder.UseSetting("Frontend:Url", "http://localhost:8080");
+            builder.UseSetting("Logging:Directory", _logDirectory);
 
             builder.ConfigureServices(services =>
             {
@@ -151,6 +163,11 @@ public class ApiFactory : WebApplicationFactory<Program>
                     {
                         File.Delete(path);
                     }
+                }
+
+                if (Directory.Exists(_logDirectory))
+                {
+                    Directory.Delete(_logDirectory, recursive: true);
                 }
             }
         }

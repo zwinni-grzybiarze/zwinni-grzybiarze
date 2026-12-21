@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 
 class ConfirmedPage extends ConsumerStatefulWidget {
@@ -50,7 +51,7 @@ class _ConfirmedPageState extends ConsumerState<ConfirmedPage> {
       setState(() {
         _confirming = false;
         _failed = true;
-        _errorDetail = e.toString().replaceFirst('Bad state: ', '');
+        _errorDetail = formatUserFacingError(e);
       });
     }
   }

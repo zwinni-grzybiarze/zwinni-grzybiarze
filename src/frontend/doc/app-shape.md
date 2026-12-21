@@ -41,6 +41,7 @@ lib/
     zadania/      # list / detail / edit + controller
     chat/         # ChatPage + controller
     profil/       # ProfilPage, users list, user profile
+    zarzadzanie/  # Admin Management tab: log list, viewer
 ```
 
 **Conventions**
@@ -77,6 +78,7 @@ Keep tab order aligned with bottom nav destinations:
 | 1 | `/zadania` | Zadania | `ZadaniaListPage` |
 | 2 | `/chat` | Chat | `ChatPage` |
 | 3 | `/profil` | Profil | `ProfilPage` |
+| 4 | `/zarzadzanie` | Zarządzanie | `ManagementPage` (admin only) |
 
 Do **not** nest detail/edit under shell branches. Do **not** add a second bottom nav outside `MainShell`.
 
@@ -90,6 +92,7 @@ Do **not** nest detail/edit under shell branches. Do **not** add a second bottom
 | `/zadania/new` | create | `grzybobranieId`, `returnToGrzybobranieId`, `returnTo` |
 | `/zadania/:id` | detail | `returnTo` |
 | `/zadania/:id/edit` | edit | `returnTo` |
+| `/zarzadzanie/logi/:year/:month/:day/:source` | admin log viewer | `source` = `front` \| `back` \| `database` |
 | `/uzytkownicy` | users list | — |
 | `/uzytkownicy/:id` | user profile | — |
 
@@ -169,6 +172,8 @@ Mirror `grzybobrania` / `zadania`:
 3. **Edit/create** (overlay): form in `detailPanelBackground` panel; save `FilledButton`; cancel/back via `popOrGo`.
 
 Controllers expose `loading` / `error` / page or `selected`; pages `watch` and call `notifier` methods — avoid putting API calls in widgets.
+
+User-visible warn/error copy goes through `formatUserFacingError`. Unexpected failures show `Wystąpił błąd. Kod: XXXXXXXX`. Expected validation/login messages stay visible and still include the hex code. Form validators stay local hints without a code.
 
 ---
 

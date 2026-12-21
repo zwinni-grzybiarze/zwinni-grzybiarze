@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
@@ -66,7 +67,7 @@ class UserProfilePage extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              'Nie udało się wczytać profilu: $e',
+              formatUserFacingError(e, prefix: 'Nie udało się wczytać profilu.'),
               style: TextStyle(color: cream),
               textAlign: TextAlign.center,
             ),

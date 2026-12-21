@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:onlyshrooms/core/api_client.dart';
 import 'package:onlyshrooms/core/config.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/data/chat/chat_hub_client.dart';
 import 'package:onlyshrooms/data/chat/chat_repository.dart';
 import 'package:onlyshrooms/data/chat/http_chat_repository.dart';
@@ -115,8 +116,12 @@ class ChatController extends ChangeNotifier {
     if (_connectedAs == user.id && connected) {
       try {
         await _mergeLatestHistory();
-      } catch (e) {
-        error = 'Nie udało się odświeżyć historii: $e';
+      } catch (e, st) {
+        error = formatUserFacingError(
+          e,
+          stackTrace: st,
+          prefix: 'Nie udało się odświeżyć historii.',
+        );
         _notify();
       }
       return;
@@ -153,8 +158,12 @@ class ChatController extends ChangeNotifier {
       // Listen after initial join so the first `true` from connect does not
       // trigger a duplicate catch-up merge before the room is joined.
       _connSub = _hub.connectionStates.listen(_onConnectionState);
-    } catch (e) {
-      error = 'Nie udało się połączyć z czatem: $e';
+    } catch (e, st) {
+      error = formatUserFacingError(
+        e,
+        stackTrace: st,
+        prefix: 'Nie udało się połączyć z czatem.',
+      );
       connected = false;
       _connectedAs = null;
     } finally {
@@ -219,8 +228,12 @@ class ChatController extends ChangeNotifier {
     if (cameBack) {
       try {
         await _mergeLatestHistory();
-      } catch (e) {
-        error = 'Nie udało się odświeżyć historii: $e';
+      } catch (e, st) {
+        error = formatUserFacingError(
+          e,
+          stackTrace: st,
+          prefix: 'Nie udało się odświeżyć historii.',
+        );
       }
     }
     _notify();
@@ -265,8 +278,12 @@ class ChatController extends ChangeNotifier {
     try {
       await _hub.sendMessage(roomId, text);
       return true;
-    } catch (e) {
-      error = 'Nie udało się wysłać: $e';
+    } catch (e, st) {
+      error = formatUserFacingError(
+        e,
+        stackTrace: st,
+        prefix: 'Nie udało się wysłać.',
+      );
       return false;
     } finally {
       sending = false;
@@ -276,6 +293,7 @@ class ChatController extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     _sub?.cancel();
     _connSub?.cancel();

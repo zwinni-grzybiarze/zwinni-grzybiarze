@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 
@@ -143,7 +144,7 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
     } catch (error) {
       if (mounted) {
         setState(() {
-          _error = error.toString().replaceFirst('Bad state: ', '');
+          _error = formatUserFacingError(error);
           _saving = false;
         });
       }

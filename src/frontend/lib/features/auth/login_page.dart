@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/responsive.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/auth/auth_text_field.dart';
 import 'package:onlyshrooms/features/auth/password_checklist.dart';
@@ -84,7 +85,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _localError = e.toString().replaceFirst('Bad state: ', '');
+        _localError = formatUserFacingError(e);
       });
     }
   }
@@ -119,7 +120,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _localError = e.toString().replaceFirst('Bad state: ', '');
+        _localError = formatUserFacingError(e);
       });
     }
   }
@@ -141,7 +142,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _localError = e.toString().replaceFirst('Bad state: ', '');
+        _localError = formatUserFacingError(e);
       });
     }
   }
@@ -254,11 +255,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 onPressed: auth.busy
                                     ? null
                                     : () async {
-                                        await ref
-                                            .read(
-                                              authControllerProvider.notifier,
-                                            )
-                                            .signInWithGoogle();
+                                        try {
+                                          await ref
+                                              .read(
+                                                authControllerProvider.notifier,
+                                              )
+                                              .signInWithGoogle();
+                                        } catch (e) {
+                                          if (!mounted) return;
+                                          setState(() {
+                                            _localError = formatUserFacingError(e);
+                                          });
+                                        }
                                       },
                                 icon: const Icon(
                                   Icons.g_mobiledata_rounded,

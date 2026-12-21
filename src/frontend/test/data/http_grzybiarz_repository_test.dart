@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:onlyshrooms/core/api_exception.dart';
 import 'package:onlyshrooms/data/grzybiarz/http_grzybiarz_repository.dart';
 
 void main() {
@@ -48,7 +49,7 @@ void main() {
     await expectLater(
       repository.delete('17'),
       throwsA(
-        isA<StateError>().having(
+        isA<ApiException>().having(
           (e) => e.message,
           'message',
           'Administrator nie może usunąć własnego konta.',
