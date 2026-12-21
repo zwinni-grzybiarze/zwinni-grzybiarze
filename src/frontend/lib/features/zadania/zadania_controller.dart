@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:onlyshrooms/core/api_client.dart';
 import 'package:onlyshrooms/core/config.dart';
 import 'package:onlyshrooms/core/page_response.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/data/zadanie/zadanie_repository.dart';
 import 'package:onlyshrooms/data/zadanie/http_zadanie_repository.dart';
 import 'package:onlyshrooms/data/zadanie/zadanie_hub_client.dart';
@@ -155,11 +156,11 @@ class ZadaniaController extends ChangeNotifier {
         statuses: selectedStatuses,
       );
       if (requestVersion == _listRequestVersion) this.page = result;
-    } catch (e) {
+    } catch (e, st) {
       // Background refreshes keep the last good page instead of blanking the list.
       if (requestVersion == _listRequestVersion &&
           (showLoading || this.page == null)) {
-        error = e.toString();
+        error = formatUserFacingError(e, stackTrace: st);
       }
     } finally {
       if (requestVersion == _listRequestVersion) {
@@ -200,8 +201,8 @@ class ZadaniaController extends ChangeNotifier {
     notifyListeners();
     try {
       selected = await _repo.getById(id);
-    } catch (e) {
-      error = e.toString();
+    } catch (e, st) {
+      error = formatUserFacingError(e, stackTrace: st);
       selected = null;
     } finally {
       detailLoading = false;

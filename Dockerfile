@@ -4,11 +4,12 @@
 # Runtime base image (also used by Visual Studio fast mode)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 USER root
-RUN mkdir -p /data && chown -R $APP_UID:$APP_UID /data
+RUN mkdir -p /data /data/logs && chown -R $APP_UID:$APP_UID /data
 USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
 ENV ConnectionStrings__Default="Data Source=/data/onlyshrooms.db"
+ENV Logging__Directory=/data/logs
 
 # Flutter web build. This stage is only used to produce static files.
 # Pin an exact version so rebuilds reuse the ~1.5GB layer (never :stable/:latest).

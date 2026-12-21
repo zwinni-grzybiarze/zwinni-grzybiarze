@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
+import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/chat/chat_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
@@ -57,6 +58,13 @@ class _MainShellState extends ConsumerState<MainShell> {
     // Keep hub connected app-wide for unread badges.
     final chat = ref.watch(chatControllerProvider);
     final hasUnread = chat.hasUnread;
+    final isAdmin = ref.watch(authControllerProvider).user?.isAdmin == true;
+    final currentIndex = widget.navigationShell.currentIndex;
+    if (!isAdmin && currentIndex > 3) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.navigationShell.goBranch(3);
+      });
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -106,7 +114,9 @@ class _MainShellState extends ConsumerState<MainShell> {
           }),
         ),
         child: NavigationBar(
-          selectedIndex: widget.navigationShell.currentIndex,
+          selectedIndex: isAdmin
+              ? currentIndex
+              : currentIndex.clamp(0, 3).toInt(),
           onDestinationSelected: _onDestinationSelected,
           destinations: [
             const NavigationDestination(
@@ -139,6 +149,12 @@ class _MainShellState extends ConsumerState<MainShell> {
               selectedIcon: Icon(Icons.person),
               label: 'Profil',
             ),
+            if (isAdmin)
+              const NavigationDestination(
+                icon: Icon(Icons.admin_panel_settings_outlined),
+                selectedIcon: Icon(Icons.admin_panel_settings),
+                label: 'Zarządzanie',
+              ),
           ],
         ),
       ),

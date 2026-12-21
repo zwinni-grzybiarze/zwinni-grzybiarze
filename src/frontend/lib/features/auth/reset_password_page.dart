@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/auth/auth_text_field.dart';
 import 'package:onlyshrooms/features/auth/password_checklist.dart';
@@ -71,7 +72,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString().replaceFirst('Bad state: ', '');
+        _error = formatUserFacingError(e);
       });
     }
   }

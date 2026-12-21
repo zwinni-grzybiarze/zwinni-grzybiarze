@@ -15,9 +15,40 @@ using OS.Services.DependencyInjection;
 using OS.WebApi.Controllers;
 using OS.WebApi.Hubs;
 using OS.WebApi.Infrastructure;
+using OS.WebApi.Infrastructure.Logging;
+using Serilog;
+using Serilog.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 StartupConfigurationCheck.EnsureConfigured(builder.Configuration);
+
+var logDirectory = LogFileStore.ResolveDirectory(builder.Configuration, builder.Environment);
+var logStore = new LogFileStore(logDirectory, LogFileStore.ResolveRetainedDays(builder.Configuration));
+builder.Services.AddSingleton(logStore);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHostedService<LogRetentionHostedService>();
+builder.Host.UseSerilog((context, services, configuration) =>
+{
+    configuration
+        .MinimumLevel.Information()
+        .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+        .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+        .MinimumLevel.Override("Microsoft.Data.Sqlite", LogEventLevel.Warning)
+        .Enrich.WithProperty("EventId", EventIds.Missing)
+        .Enrich.FromLogContext()
+        .Enrich.With(new HttpEventIdEnricher(services.GetRequiredService<IHttpContextAccessor>()))
+        .WriteTo.Console()
+        .WriteTo.Logger(lc => lc
+            .Filter.ByIncludingOnly(IsDatabaseLogEvent)
+            .WriteTo.Sink(
+                new DailyLogFileSink(logStore.RootDirectory, LogFileStore.DatabaseFile),
+                restrictedToMinimumLevel: LogEventLevel.Warning))
+        .WriteTo.Logger(lc => lc
+            .Filter.ByExcluding(IsDatabaseLogEvent)
+            .WriteTo.Sink(
+                new DailyLogFileSink(logStore.RootDirectory, LogFileStore.BackFile),
+                restrictedToMinimumLevel: LogEventLevel.Warning));
+}, preserveStaticLogger: true);
 
 // Add services to the container.
 
@@ -30,8 +61,15 @@ builder.Services
     });
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<ChatRoomConnectionManager>();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        context.ProblemDetails.Extensions["eventId"] = EventIds.Get(context.HttpContext);
+    };
+});
 builder.Services.AddExceptionHandler<ValidationFailedExceptionHandler>();
+builder.Services.AddExceptionHandler<UnhandledExceptionHandler>();
 builder.Services.AddScoped<CurrentUserResolver>();
 builder.Services.AddScoped<RequireCurrentUserFilter>();
 builder.Services.AddScoped<ChatRoomAccessRevocationHandler>();
@@ -47,7 +85,8 @@ builder.Services.AddCors(options =>
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
                 && uri.IsLoopback)
             .AllowAnyHeader()
-            .AllowAnyMethod());
+            .AllowAnyMethod()
+            .WithExposedHeaders(EventIds.HeaderName, "X-Log-Truncated"));
 });
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -129,6 +168,17 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));
+
+    var frontendLogPermitLimit = isTesting ? 500 : 60;
+    options.AddPolicy("frontend-logs", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ResolveClientIp(httpContext),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = frontendLogPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
 });
 
 var jwtSecret = builder.Configuration["Jwt:Secret"]
@@ -200,6 +250,7 @@ var app = builder.Build();
 await app.Services.MigrateOsDatabaseAsync();
 
 // Configure the HTTP request pipeline.
+app.UseMiddleware<EventIdMiddleware>();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
@@ -240,9 +291,24 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat");
 app.MapHub<NotificationsHub>("/hubs/notifications").RequireAuthorization();
+if (app.Environment.IsEnvironment("Testing"))
+{
+    app.MapGet("/api/__test/boom", () =>
+    {
+        throw new InvalidOperationException("Test boom");
+    });
+}
 app.MapFallbackToFile("index.html", staticOpts);
 
 app.Run();
+
+static bool IsDatabaseLogEvent(LogEvent logEvent)
+{
+    if (!logEvent.Properties.TryGetValue("SourceContext", out var value))
+        return false;
+
+    return LogFileStore.IsDatabaseCategory(value.ToString().Trim('"'));
+}
 
 static string ResolveClientIp(HttpContext context)
 {

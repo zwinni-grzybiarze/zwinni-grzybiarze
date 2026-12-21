@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybobranie.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
@@ -174,7 +175,9 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
       body: ctrl.detailLoading
           ? const Center(child: CircularProgressIndicator())
           : g == null
-          ? const Center(child: Text('Nie znaleziono'))
+          ? Center(
+              child: Text(ctrl.error ?? 'Nie znaleziono'),
+            )
           : TabBarView(
               controller: _tabs,
               children: [
@@ -287,7 +290,14 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Nie udało się dodać uczestnika: $error')),
+          SnackBar(
+            content: Text(
+              formatUserFacingError(
+                error,
+                prefix: 'Nie udało się dodać uczestnika.',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -322,7 +332,11 @@ class _GrzybobranieDetailPageState extends ConsumerState<GrzybobranieDetailPage>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Nie udało się zarchiwizować: $e')),
+        SnackBar(
+          content: Text(
+            formatUserFacingError(e, prefix: 'Nie udało się zarchiwizować.'),
+          ),
+        ),
       );
     }
   }
@@ -463,7 +477,10 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error;
+        _error = formatUserFacingError(
+          error,
+          prefix: 'Nie udało się wczytać zadań.',
+        );
         _loading = false;
       });
     }
@@ -489,7 +506,7 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Nie udało się wczytać zadań: $_error'),
+                        Text('$_error'),
                         const SizedBox(height: 8),
                         OutlinedButton(
                           onPressed: _loadZadania,
@@ -593,7 +610,12 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Nie udało się zarchiwizować zadania: $error'),
+            content: Text(
+              formatUserFacingError(
+                error,
+                prefix: 'Nie udało się zarchiwizować zadania.',
+              ),
+            ),
           ),
         );
       }
@@ -739,7 +761,14 @@ class _MembersTab extends ConsumerWidget {
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Nie udało się zmienić członka: $error')),
+          SnackBar(
+            content: Text(
+              formatUserFacingError(
+                error,
+                prefix: 'Nie udało się zmienić członka.',
+              ),
+            ),
+          ),
         );
       }
     }

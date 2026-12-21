@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybobranie.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
@@ -73,7 +74,7 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
       }
       _grzybobrania = grzybobrania;
     } catch (e) {
-      _grzybobraniaError = e.toString();
+      _grzybobraniaError = formatUserFacingError(e);
     }
     try {
       final users = await ref.read(grzybiarzRepositoryProvider).list();
@@ -82,7 +83,7 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
       );
       _grzybiarze = users;
     } catch (e) {
-      _grzybiarzeError = e.toString();
+      _grzybiarzeError = formatUserFacingError(e);
     }
     if (!mounted) return;
     if (!widget.isNew) {
@@ -156,7 +157,9 @@ class _ZadanieEditPageState extends ConsumerState<ZadanieEditPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Błąd zapisu: $e')));
+        ).showSnackBar(
+          SnackBar(content: Text(formatUserFacingError(e, prefix: 'Błąd zapisu.'))),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);

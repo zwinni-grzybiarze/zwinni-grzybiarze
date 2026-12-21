@@ -14,6 +14,7 @@
     <PackageReference Include="Riok.Mapperly" PrivateAssets="all" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
+    <PackageReference Include="Serilog.AspNetCore" />
   </ItemGroup>
 
   <PropertyGroup>

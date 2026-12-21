@@ -76,7 +76,7 @@ class AuthController extends ChangeNotifier {
         nazwisko: nazwisko,
       );
     } catch (e) {
-      _error = e.toString().replaceFirst('Bad state: ', '');
+      _error = e.toString();
       rethrow;
     } finally {
       _busy = false;
@@ -91,7 +91,7 @@ class AuthController extends ChangeNotifier {
     try {
       await _auth.confirmEmail(token);
     } catch (e) {
-      _error = e.toString().replaceFirst('Bad state: ', '');
+      _error = e.toString();
       rethrow;
     } finally {
       _busy = false;
@@ -109,7 +109,7 @@ class AuthController extends ChangeNotifier {
     try {
       await _auth.loginWithEmail(email: email, password: password);
     } catch (e) {
-      _error = e.toString().replaceFirst('Bad state: ', '');
+      _error = e.toString();
       rethrow;
     } finally {
       _busy = false;
@@ -124,7 +124,7 @@ class AuthController extends ChangeNotifier {
     try {
       await _auth.requestPasswordReset(email);
     } catch (e) {
-      _error = e.toString().replaceFirst('Bad state: ', '');
+      _error = e.toString();
       rethrow;
     } finally {
       _busy = false;
@@ -142,7 +142,7 @@ class AuthController extends ChangeNotifier {
     try {
       await _auth.resetPassword(token: token, newPassword: newPassword);
     } catch (e) {
-      _error = e.toString().replaceFirst('Bad state: ', '');
+      _error = e.toString();
       rethrow;
     } finally {
       _busy = false;
@@ -167,7 +167,7 @@ class AuthController extends ChangeNotifier {
       notifyListeners();
       return updated;
     } catch (e) {
-      _error = e.toString().replaceFirst('Bad state: ', '');
+      _error = e.toString();
       rethrow;
     } finally {
       _busy = false;

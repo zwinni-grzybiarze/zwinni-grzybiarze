@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/profil/users_list_page.dart';
@@ -46,9 +47,15 @@ Future<bool> confirmAndDeleteUser(
     return true;
   } catch (error) {
     if (context.mounted) {
-      final message = error.toString().replaceFirst('Bad state: ', '');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Nie udało się usunąć użytkownika: $message')),
+        SnackBar(
+          content: Text(
+            formatUserFacingError(
+              error,
+              prefix: 'Nie udało się usunąć użytkownika.',
+            ),
+          ),
+        ),
       );
     }
     return false;

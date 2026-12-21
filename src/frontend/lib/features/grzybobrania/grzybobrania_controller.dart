@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:onlyshrooms/core/api_client.dart';
 import 'package:onlyshrooms/core/config.dart';
 import 'package:onlyshrooms/core/page_response.dart';
+import 'package:onlyshrooms/core/user_facing_error.dart';
 import 'package:onlyshrooms/data/grzybobranie/grzybobranie_repository.dart';
 import 'package:onlyshrooms/data/grzybobranie/http_grzybobranie_repository.dart';
 import 'package:onlyshrooms/data/grzybobranie/mock_grzybobranie_repository.dart';
@@ -58,8 +59,8 @@ class GrzybobraniaController extends ChangeNotifier {
         size: pageSize,
         statuses: selectedStatuses,
       );
-    } catch (e) {
-      error = e.toString();
+    } catch (e, st) {
+      error = formatUserFacingError(e, stackTrace: st);
     } finally {
       loading = false;
       notifyListeners();
@@ -84,8 +85,8 @@ class GrzybobraniaController extends ChangeNotifier {
         final members = await _repo.listCzlonkowie(id);
         selected = selected!.copyWith(czlonkowie: members);
       }
-    } catch (e) {
-      error = e.toString();
+    } catch (e, st) {
+      error = formatUserFacingError(e, stackTrace: st);
       selected = null;
     } finally {
       detailLoading = false;
