@@ -71,7 +71,8 @@ class StubAuthRepository implements AuthRepository {
   Future<void> completeGoogleLogin(String code) async {
     if (code.trim().isEmpty) return;
 
-    final user = _user ??
+    final user =
+        _user ??
         Grzybiarz(
           id: 'stub-google-${DateTime.now().microsecondsSinceEpoch}',
           imie: 'Google',

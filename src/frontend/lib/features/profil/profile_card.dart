@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 
-/// Framed translucent container for user profile views.
+/// Paper plate for user profile views.
 class ProfileCard extends StatelessWidget {
   const ProfileCard({super.key, required this.child});
 
@@ -12,24 +12,22 @@ class ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          color: OnlyShroomsTheme.bark.withValues(alpha: 0.48),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: OnlyShroomsTheme.cream.withValues(alpha: 0.35),
-            width: 1.25,
-          ),
+          color: OnlyShroomsTheme.paper,
+          borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusLg),
+          border: Border.all(color: OnlyShroomsTheme.paperBorder),
         ),
-        child: child,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+          child: SizedBox(width: double.infinity, child: child),
+        ),
       ),
     );
   }
 }
 
-/// Compact pill displaying a user's current role.
+/// Compact stamp displaying a user's current role.
 class UserRoleBadge extends StatelessWidget {
   const UserRoleBadge({super.key, required this.rola});
 
@@ -38,33 +36,37 @@ class UserRoleBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isAdmin = rola == 'Admin';
-    const cream = OnlyShroomsTheme.cream;
+    final ink = isAdmin ? OnlyShroomsTheme.moss : OnlyShroomsTheme.bark;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: isAdmin
-            ? OnlyShroomsTheme.leaf.withValues(alpha: 0.35)
-            : cream.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
+            ? OnlyShroomsTheme.leaf.withValues(alpha: 0.14)
+            : OnlyShroomsTheme.bark.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
         border: Border.all(
-          color: cream.withValues(alpha: isAdmin ? 0.55 : 0.3),
+          color: isAdmin
+              ? OnlyShroomsTheme.moss.withValues(alpha: 0.55)
+              : OnlyShroomsTheme.paperBorder,
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isAdmin ? Icons.admin_panel_settings_outlined : Icons.person_outline,
+            isAdmin
+                ? Icons.admin_panel_settings_outlined
+                : Icons.person_outline,
             size: 16,
-            color: cream,
+            color: ink,
           ),
           const SizedBox(width: 6),
           Text(
-            Grzybiarz.formatRole(rola),
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: cream,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.2,
+            Grzybiarz.formatRole(rola).toUpperCase(),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: ink,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.7,
             ),
           ),
         ],

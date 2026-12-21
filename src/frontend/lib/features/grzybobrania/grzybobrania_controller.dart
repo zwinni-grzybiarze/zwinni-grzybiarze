@@ -20,8 +20,8 @@ final grzybobranieRepositoryProvider = Provider<GrzybobranieRepository>((ref) {
 
 final grzybobraniaControllerProvider =
     ChangeNotifierProvider<GrzybobraniaController>((ref) {
-  return GrzybobraniaController(ref.watch(grzybobranieRepositoryProvider));
-});
+      return GrzybobraniaController(ref.watch(grzybobranieRepositoryProvider));
+    });
 
 class GrzybobraniaController extends ChangeNotifier {
   GrzybobraniaController(this._repo);
@@ -151,12 +151,20 @@ class GrzybobraniaController extends ChangeNotifier {
     await loadDetail(grzybobranieId);
   }
 
-  Future<void> addMember(String grzybobranieId, Grzybiarz member, {required String rola}) async {
+  Future<void> addMember(
+    String grzybobranieId,
+    Grzybiarz member, {
+    required String rola,
+  }) async {
     await _repo.addCzlonnek(grzybobranieId, member, rola: rola);
     await loadDetail(grzybobranieId);
   }
 
-  Future<void> updateMemberRole(String grzybobranieId, String userId, {required String rola}) async {
+  Future<void> updateMemberRole(
+    String grzybobranieId,
+    String userId, {
+    required String rola,
+  }) async {
     await _repo.updateCzlonnekRole(grzybobranieId, userId, rola: rola);
     await loadDetail(grzybobranieId);
   }

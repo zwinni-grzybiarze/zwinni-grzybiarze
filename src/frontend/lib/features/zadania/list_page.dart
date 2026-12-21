@@ -10,6 +10,7 @@ import 'package:onlyshrooms/domain/status_zadania.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 class ZadaniaListPage extends ConsumerStatefulWidget {
   const ZadaniaListPage({super.key});
@@ -19,9 +20,6 @@ class ZadaniaListPage extends ConsumerStatefulWidget {
 }
 
 class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
-  static const _filterButtonWidth = 48.0;
-  static const _searchButtonWidth = 96.0;
-
   final _searchCtrl = TextEditingController();
   final Map<String, String> _userNames = {};
   Object? _userNamesError;
@@ -52,176 +50,113 @@ class _ZadaniaListPageState extends ConsumerState<ZadaniaListPage> {
     final ctrl = ref.watch(zadaniaControllerProvider);
     final page = ctrl.page;
     final compact = context.isCompact;
-    final searchButtonWidth = compact ? 48.0 : _searchButtonWidth;
+    final hasActiveFilters =
+        !ctrl.assignedToMe ||
+        !ctrl.createdByMe ||
+        ctrl.selectedStatuses.length != 2 ||
+        !ctrl.selectedStatuses.contains(ZadanieStatus.otwarte) ||
+        !ctrl.selectedStatuses.contains(ZadanieStatus.zamkniete);
+
+    final showPager =
+        !ctrl.loading &&
+        ctrl.error == null &&
+        page != null &&
+        page.content.isNotEmpty;
+
+    final addButton = FieldStampButton(
+      compact: compact,
+      tooltip: 'Nowe zadanie',
+      label: 'Nowe zadanie',
+      onPressed: () => context.push('/zadania/new'),
+    );
 
     return Scaffold(
-      floatingActionButton: compact
-          ? FloatingActionButton(
-              onPressed: () => context.push('/zadania/new'),
-              tooltip: 'Nowe zadanie',
-              child: const Icon(Icons.add),
-            )
-          : FloatingActionButton.extended(
-              onPressed: () => context.push('/zadania/new'),
-              icon: const Icon(Icons.add),
-              label: const Text('Nowe zadanie'),
-            ),
       body: AdaptivePage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'Szukaj po nazwie…',
-                      prefixIcon: const Icon(Icons.search),
-                      isDense: compact,
-                    ),
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _runSearch(),
-                  ),
+            SearchToolbar(
+              controller: _searchCtrl,
+              onSearch: _runSearch,
+              compact: compact,
+              filterButton: MenuAnchor(
+                alignmentOffset: const Offset(0, 8),
+                style: const MenuStyle(
+                  minimumSize: WidgetStatePropertyAll(Size(280, 0)),
+                  padding: WidgetStatePropertyAll(EdgeInsets.all(8)),
                 ),
-                const SizedBox(width: 8),
-                MenuAnchor(
-                  alignmentOffset: const Offset(0, 8),
-                  style: const MenuStyle(
-                    minimumSize: WidgetStatePropertyAll(Size(280, 0)),
-                    padding: WidgetStatePropertyAll(EdgeInsets.all(8)),
-                  ),
-                  menuChildren: const [_TaskFiltersMenu()],
-                  builder: (context, menuController, child) => SizedBox(
-                    width: _filterButtonWidth,
-                    child: IconButton(
-                      tooltip: 'Filtry zadań',
-                      color: OnlyShroomsTheme.cream,
-                      onPressed: () => menuController.isOpen
-                          ? menuController.close()
-                          : menuController.open(),
-                      icon: const Icon(Icons.filter_list),
-                    ),
-                  ),
+                menuChildren: const [_TaskFiltersMenu()],
+                builder: (context, menuController, child) => FilterWellButton(
+                  tooltip: 'Filtry zadań',
+                  active: hasActiveFilters,
+                  onPressed: () => menuController.isOpen
+                      ? menuController.close()
+                      : menuController.open(),
                 ),
-                const SizedBox(width: 8),
-                if (compact)
-                  SizedBox(
-                    width: searchButtonWidth,
-                    child: FilledButton(
-                      onPressed: _runSearch,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: EdgeInsets.zero,
-                      ),
-                      child: const Icon(Icons.search),
-                    ),
-                  )
-                else
-                  SizedBox(
-                    width: searchButtonWidth,
-                    child: FilledButton(
-                      onPressed: _runSearch,
-                      child: const Text('Szukaj'),
-                    ),
-                  ),
-              ],
+              ),
             ),
             SizedBox(height: compact ? 12 : 16),
             if (ctrl.loading)
               const Expanded(child: Center(child: CircularProgressIndicator()))
             else if (ctrl.error != null)
-              Expanded(child: Center(child: Text(ctrl.error!)))
-            else if (page == null || page.content.isEmpty)
-              const Expanded(
-                child: Center(
-                  child: Text(
-                    'Brak zadań',
-                    style: TextStyle(color: OnlyShroomsTheme.cream),
+              Expanded(
+                child: EmptyForestMessage(
+                  ctrl.error!,
+                  icon: Icons.error_outline,
+                  action: OutlinedButton.icon(
+                    onPressed: _runSearch,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Spróbuj ponownie'),
                   ),
                 ),
               )
-            else ...[
+            else if (page == null || page.content.isEmpty)
+              const Expanded(
+                child: EmptyForestMessage(
+                  'Brak zadań',
+                  icon: Icons.task_alt_outlined,
+                ),
+              )
+            else
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final tileWidth =
-                        (constraints.maxWidth -
-                                8 -
-                                _filterButtonWidth -
-                                8 -
-                                searchButtonWidth)
-                            .clamp(0.0, constraints.maxWidth);
-                    return ListView.separated(
-                      itemCount: page.content.length,
-                      separatorBuilder: (context, index) =>
-                          SizedBox(height: compact ? 6 : 8),
-                      itemBuilder: (context, i) {
-                        return Align(
-                          alignment: Alignment.centerLeft,
-                          child: SizedBox(
-                            width: tileWidth,
-                            child: _ZadanieTile(
-                              item: page.content[i],
-                              compact: compact,
-                              userNames: _userNames,
-                              userNamesError: _userNamesError,
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
+                child: ListView.separated(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  itemCount: page.content.length,
+                  separatorBuilder: (context, index) =>
+                      SizedBox(height: compact ? 8 : 10),
+                  itemBuilder: (context, i) => _ZadanieTile(
+                    item: page.content[i],
+                    compact: compact,
+                    userNames: _userNames,
+                    userNamesError: _userNamesError,
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Text(
-                    'Strona ${page.number + 1} / ${page.totalPages} '
-                    '(${page.totalElements})',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: OnlyShroomsTheme.cream,
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (showPager)
+                  Expanded(
+                    child: CreamPager(
+                      label:
+                          'Strona ${page.number + 1} / ${page.totalPages} '
+                          '(${page.totalElements})',
+                      hasPrevious: page.hasPrevious,
+                      hasNext: page.hasNext,
+                      onPrevious: () => ref
+                          .read(zadaniaControllerProvider.notifier)
+                          .loadList(page: page.number - 1),
+                      onNext: () => ref
+                          .read(zadaniaControllerProvider.notifier)
+                          .loadList(page: page.number + 1),
                     ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          foregroundColor: OnlyShroomsTheme.cream,
-                          disabledForegroundColor: OnlyShroomsTheme.cream
-                              .withValues(alpha: 0.5),
-                        ),
-                        onPressed: page.hasPrevious
-                            ? () => ref
-                                  .read(zadaniaControllerProvider.notifier)
-                                  .loadList(page: page.number - 1)
-                            : null,
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          foregroundColor: OnlyShroomsTheme.cream,
-                          disabledForegroundColor: OnlyShroomsTheme.cream
-                              .withValues(alpha: 0.5),
-                        ),
-                        onPressed: page.hasNext
-                            ? () => ref
-                                  .read(zadaniaControllerProvider.notifier)
-                                  .loadList(page: page.number + 1)
-                            : null,
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
+                  )
+                else
+                  const Spacer(),
+                const SizedBox(width: 12),
+                addButton,
+              ],
+            ),
           ],
         ),
       ),
@@ -325,48 +260,103 @@ class _ZadanieTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = item.status;
-    return Card(
-      child: ListTile(
-        contentPadding: EdgeInsets.symmetric(
+    final metaStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: OnlyShroomsTheme.bark.withValues(alpha: 0.72),
+    );
+    final iconColor = OnlyShroomsTheme.moss.withValues(alpha: 0.8);
+
+    return ForestListCard(
+      accent: status == null ? null : zadanieStatusColor(status),
+      onTap: () => context.push('/zadania/${item.id}'),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
           horizontal: compact ? 12 : 16,
-          vertical: compact ? 6 : 8,
+          vertical: compact ? 12 : 14,
         ),
-        title: Text(
-          item.nazwa,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: compact ? 15 : null,
-          ),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (item.opis != null) Text(item.opis!),
-            if (item.createdById != null)
-              Text(
-                'Utworzył: ${_userLabel(item.createdById!)}',
-                style: Theme.of(context).textTheme.bodySmall,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    item.nazwa,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: OnlyShroomsTheme.bark,
+                      fontWeight: FontWeight.w600,
+                      fontSize: compact ? 16 : 17,
+                    ),
+                  ),
+                  if (item.opis != null && item.opis!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      item.opis!,
+                      maxLines: compact ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: OnlyShroomsTheme.bark.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ],
+                  if (item.createdById != null) ...[
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Icon(Icons.person_outline, size: 14, color: iconColor),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            'Utworzył: ${_userLabel(item.createdById!)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: metaStyle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (item.assignedToId != null) ...[
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.assignment_ind_outlined,
+                          size: 14,
+                          color: iconColor,
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            'Przydzielone do: ${_userLabel(item.assignedToId!)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: metaStyle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
               ),
-            if (item.assignedToId != null)
-              Text(
-                'Przydzielone do: ${_userLabel(item.assignedToId!)}',
-                style: Theme.of(context).textTheme.bodySmall,
+            ),
+            if (status != null) ...[
+              const SizedBox(width: 12),
+              StatusPill(
+                label: compact ? _shortStatus(status) : status.label,
+                color: zadanieStatusColor(status),
               ),
+            ],
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right,
+              color: OnlyShroomsTheme.bark.withValues(alpha: 0.4),
+            ),
           ],
         ),
-        isThreeLine: !compact && item.opis != null,
-        trailing: status == null
-            ? null
-            : Chip(
-                label: Text(
-                  compact ? _shortStatus(status) : status.label,
-                  style: const TextStyle(fontSize: 12),
-                ),
-                visualDensity: VisualDensity.compact,
-                padding: compact ? EdgeInsets.zero : null,
-                backgroundColor: _statusColor(status).withValues(alpha: 0.15),
-              ),
-        onTap: () => context.push('/zadania/${item.id}'),
       ),
     );
   }
@@ -379,17 +369,6 @@ class _ZadanieTile extends StatelessWidget {
         return 'Zamk.';
       case ZadanieStatus.zarchiwizowane:
         return 'Zarch.';
-    }
-  }
-
-  Color _statusColor(ZadanieStatus status) {
-    switch (status) {
-      case ZadanieStatus.otwarte:
-        return Colors.green;
-      case ZadanieStatus.zamkniete:
-        return Colors.orange;
-      case ZadanieStatus.zarchiwizowane:
-        return Colors.grey;
     }
   }
 }

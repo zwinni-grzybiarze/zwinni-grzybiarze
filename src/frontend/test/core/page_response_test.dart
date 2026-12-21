@@ -28,19 +28,16 @@ void main() {
 
   group('PageResponse.fromJson', () {
     test('parses Spring page envelope', () {
-      final page = PageResponse.fromJson(
-        {
-          'content': [
-            {'id': 1},
-            {'id': 2},
-          ],
-          'totalElements': 2,
-          'totalPages': 1,
-          'number': 0,
-          'size': 10,
-        },
-        (json) => json['id'] as int,
-      );
+      final page = PageResponse.fromJson({
+        'content': [
+          {'id': 1},
+          {'id': 2},
+        ],
+        'totalElements': 2,
+        'totalPages': 1,
+        'number': 0,
+        'size': 10,
+      }, (json) => json['id'] as int);
 
       expect(page.content, [1, 2]);
       expect(page.totalElements, 2);

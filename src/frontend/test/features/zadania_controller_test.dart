@@ -63,22 +63,25 @@ void main() {
     expect(repository.listCalls, 1);
   });
 
-  test('silent refresh keeps existing list and does not flash loading', () async {
-    await controller.loadList(page: 0);
-    expect(controller.loading, isFalse);
-    expect(controller.page!.content, isNotEmpty);
-    final previous = controller.page;
+  test(
+    'silent refresh keeps existing list and does not flash loading',
+    () async {
+      await controller.loadList(page: 0);
+      expect(controller.loading, isFalse);
+      expect(controller.page!.content, isNotEmpty);
+      final previous = controller.page;
 
-    repository.listCalls = 0;
-    final refresh = controller.loadList(showLoading: false);
-    expect(controller.loading, isFalse);
-    await refresh;
+      repository.listCalls = 0;
+      final refresh = controller.loadList(showLoading: false);
+      expect(controller.loading, isFalse);
+      await refresh;
 
-    expect(controller.loading, isFalse);
-    expect(repository.listCalls, 1);
-    expect(controller.page, isNot(same(previous)));
-    expect(controller.page!.content, isNotEmpty);
-  });
+      expect(controller.loading, isFalse);
+      expect(repository.listCalls, 1);
+      expect(controller.page, isNot(same(previous)));
+      expect(controller.page!.content, isNotEmpty);
+    },
+  );
 
   test('setViewingZadania refreshes when tab becomes visible', () async {
     await controller.loadList(page: 0);
@@ -104,9 +107,7 @@ void main() {
     await controller.startAssignmentWatch('7');
     repository.listCalls = 0;
 
-    hub.emit(
-      const TaskAssignedEvent(zadanieId: '99', assignedToId: '7'),
-    );
+    hub.emit(const TaskAssignedEvent(zadanieId: '99', assignedToId: '7'));
     await Future<void>.delayed(Duration.zero);
 
     expect(repository.listCalls, 1);

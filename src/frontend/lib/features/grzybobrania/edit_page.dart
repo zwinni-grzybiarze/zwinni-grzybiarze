@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
 import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/domain/grzybobranie.dart';
 import 'package:onlyshrooms/domain/status.dart';
 import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 class GrzybobranieEditPage extends ConsumerStatefulWidget {
   const GrzybobranieEditPage({super.key, this.id});
@@ -136,9 +136,9 @@ class _GrzybobranieEditPageState extends ConsumerState<GrzybobranieEditPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Błąd zapisu: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Błąd zapisu: $e')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -150,14 +150,7 @@ class _GrzybobranieEditPageState extends ConsumerState<GrzybobranieEditPage> {
     final compact = context.isCompact;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: OnlyShroomsTheme.forest,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        toolbarHeight: kToolbarHeight,
+      appBar: ForestAppBar(
         leading: BackButton(
           onPressed: () {
             if (widget.isNew) {
@@ -167,21 +160,14 @@ class _GrzybobranieEditPageState extends ConsumerState<GrzybobranieEditPage> {
             }
           },
         ),
-        title: Text(
-          widget.isNew ? 'Nowe grzybobranie' : 'Edycja grzybobrania',
-        ),
+        title: Text(widget.isNew ? 'Nowe grzybobranie' : 'Edycja grzybobrania'),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : AdaptivePage(
               maxWidth: context.formMaxWidth,
               child: SingleChildScrollView(
-                child: Container(
-                  padding: context.pagePadding,
-                  decoration: BoxDecoration(
-                    color: OnlyShroomsTheme.detailPanelBackground,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                child: PaperPanel(
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -203,8 +189,9 @@ class _GrzybobranieEditPageState extends ConsumerState<GrzybobranieEditPage> {
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _lokalizacja,
-                          decoration:
-                              const InputDecoration(labelText: 'Lokalizacja'),
+                          decoration: const InputDecoration(
+                            labelText: 'Lokalizacja',
+                          ),
                           validator: (v) => (v == null || v.trim().isEmpty)
                               ? 'Wymagane'
                               : null,
@@ -213,8 +200,9 @@ class _GrzybobranieEditPageState extends ConsumerState<GrzybobranieEditPage> {
                         DropdownButtonFormField<GrzybobranieStatus>(
                           // ignore: deprecated_member_use
                           value: _status,
-                          decoration:
-                              const InputDecoration(labelText: 'Status'),
+                          decoration: const InputDecoration(
+                            labelText: 'Status',
+                          ),
                           // Archive only via Usuń; keep current value if already archived
                           // so the dropdown stays valid and un-archive is possible.
                           items: GrzybobranieStatus.values
@@ -235,35 +223,77 @@ class _GrzybobranieEditPageState extends ConsumerState<GrzybobranieEditPage> {
                           },
                         ),
                         const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _dataOd,
-                          readOnly: true,
-                          decoration: InputDecoration(
-                            labelText: 'Data od',
-                            suffixIcon: IconButton(
-                              icon: const Icon(Icons.calendar_today),
-                              onPressed: () => _pickDate(_dataOd),
+                        if (compact) ...[
+                          TextFormField(
+                            controller: _dataOd,
+                            readOnly: true,
+                            decoration: InputDecoration(
+                              labelText: 'Data od',
+                              suffixIcon: IconButton(
+                                icon: const Icon(Icons.calendar_today),
+                                onPressed: () => _pickDate(_dataOd),
+                              ),
                             ),
+                            validator: (v) =>
+                                (v == null || v.isEmpty) ? 'Wymagane' : null,
+                            onTap: () => _pickDate(_dataOd),
                           ),
-                          validator: (v) =>
-                              (v == null || v.isEmpty) ? 'Wymagane' : null,
-                          onTap: () => _pickDate(_dataOd),
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _dataDo,
-                          readOnly: true,
-                          decoration: InputDecoration(
-                            labelText: 'Data do',
-                            suffixIcon: IconButton(
-                              icon: const Icon(Icons.calendar_today),
-                              onPressed: () => _pickDate(_dataDo),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _dataDo,
+                            readOnly: true,
+                            decoration: InputDecoration(
+                              labelText: 'Data do',
+                              suffixIcon: IconButton(
+                                icon: const Icon(Icons.calendar_today),
+                                onPressed: () => _pickDate(_dataDo),
+                              ),
                             ),
+                            validator: (v) =>
+                                (v == null || v.isEmpty) ? 'Wymagane' : null,
+                            onTap: () => _pickDate(_dataDo),
                           ),
-                          validator: (v) =>
-                              (v == null || v.isEmpty) ? 'Wymagane' : null,
-                          onTap: () => _pickDate(_dataDo),
-                        ),
+                        ] else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _dataOd,
+                                  readOnly: true,
+                                  decoration: InputDecoration(
+                                    labelText: 'Data od',
+                                    suffixIcon: IconButton(
+                                      icon: const Icon(Icons.calendar_today),
+                                      onPressed: () => _pickDate(_dataOd),
+                                    ),
+                                  ),
+                                  validator: (v) => (v == null || v.isEmpty)
+                                      ? 'Wymagane'
+                                      : null,
+                                  onTap: () => _pickDate(_dataOd),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _dataDo,
+                                  readOnly: true,
+                                  decoration: InputDecoration(
+                                    labelText: 'Data do',
+                                    suffixIcon: IconButton(
+                                      icon: const Icon(Icons.calendar_today),
+                                      onPressed: () => _pickDate(_dataDo),
+                                    ),
+                                  ),
+                                  validator: (v) => (v == null || v.isEmpty)
+                                      ? 'Wymagane'
+                                      : null,
+                                  onTap: () => _pickDate(_dataDo),
+                                ),
+                              ),
+                            ],
+                          ),
                         const SizedBox(height: 24),
                         FilledButton(
                           onPressed: _saving ? null : _save,

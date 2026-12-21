@@ -13,7 +13,7 @@ class ProfilPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
     final user = auth.user;
-    final cream = OnlyShroomsTheme.cream;
+    final ink = OnlyShroomsTheme.bark;
 
     return Scaffold(
       body: SafeArea(
@@ -29,23 +29,36 @@ class ProfilPage extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (user != null) ...[
-                            CircleAvatar(
-                              radius: 36,
-                              backgroundColor: OnlyShroomsTheme.moss,
-                              child: Text(
-                                _initials(user.imie, user.nazwisko),
-                                style: const TextStyle(
-                                  color: OnlyShroomsTheme.cream,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w700,
+                            Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: OnlyShroomsTheme.moss.withValues(
+                                    alpha: 0.45,
+                                  ),
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: CircleAvatar(
+                                radius: 36,
+                                backgroundColor: OnlyShroomsTheme.moss,
+                                child: Text(
+                                  _initials(user.imie, user.nazwisko),
+                                  style: const TextStyle(
+                                    color: OnlyShroomsTheme.cream,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
                             const SizedBox(height: 16),
                             Text(
                               user.displayName,
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(color: cream),
+                              style: Theme.of(
+                                context,
+                              ).textTheme.headlineSmall?.copyWith(color: ink),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 10),
@@ -56,7 +69,7 @@ class ProfilPage extends ConsumerWidget {
                                 user.email!,
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
-                                      color: cream.withValues(alpha: 0.9),
+                                      color: ink.withValues(alpha: 0.78),
                                     ),
                                 textAlign: TextAlign.center,
                               ),
@@ -67,62 +80,70 @@ class ProfilPage extends ConsumerWidget {
                                 child: Text(
                                   'Oczekujące potwierdzenie: ${user.pendingEmail}',
                                   style: TextStyle(
-                                    color: cream.withValues(alpha: 0.8),
+                                    color: ink.withValues(alpha: 0.72),
                                   ),
                                   textAlign: TextAlign.center,
                                 ),
                               ),
                             const SizedBox(height: 24),
-                            OutlinedButton.icon(
-                              onPressed: () async {
-                                final updated = await showDialog<bool>(
-                                  context: context,
-                                  builder: (_) => EditProfileDialog(user: user),
-                                );
-                                if (updated == true && context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Profil zaktualizowany.'),
-                                    ),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  final updated = await showDialog<bool>(
+                                    context: context,
+                                    builder: (_) =>
+                                        EditProfileDialog(user: user),
                                   );
-                                }
-                              },
-                              icon: Icon(Icons.edit_outlined, color: cream),
-                              label: Text(
-                                'Edytuj profil',
-                                style: TextStyle(color: cream),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(
-                                  color: cream.withValues(alpha: 0.6),
+                                  if (updated == true && context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Profil zaktualizowany.'),
+                                      ),
+                                    );
+                                  }
+                                },
+                                icon: const Icon(Icons.edit_outlined),
+                                label: const Text('Edytuj profil'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 16),
-                            OutlinedButton.icon(
-                              onPressed: () => context.push('/uzytkownicy'),
-                              icon: Icon(Icons.groups_outlined, color: cream),
-                              label: Text(
-                                'Wszyscy użytkownicy',
-                                style: TextStyle(color: cream),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(
-                                  color: cream.withValues(alpha: 0.6),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () => context.push('/uzytkownicy'),
+                                icon: const Icon(Icons.groups_outlined),
+                                label: const Text('Wszyscy użytkownicy'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 18),
+                              child: Divider(
+                                color: ink.withValues(alpha: 0.14),
+                              ),
+                            ),
                           ],
-                          FilledButton.icon(
-                            onPressed: () async {
-                              await ref
-                                  .read(authControllerProvider.notifier)
-                                  .signOut();
-                              if (context.mounted) context.go('/login');
-                            },
-                            icon: const Icon(Icons.logout),
-                            label: const Text('Wyloguj'),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: () async {
+                                await ref
+                                    .read(authControllerProvider.notifier)
+                                    .signOut();
+                                if (context.mounted) context.go('/login');
+                              },
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                              ),
+                              icon: const Icon(Icons.logout),
+                              label: const Text('Wyloguj'),
+                            ),
                           ),
                         ],
                       ),
@@ -135,7 +156,7 @@ class ProfilPage extends ConsumerWidget {
                 'Mushroom icons created by Magnific - Flaticon',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: cream.withValues(alpha: 0.7),
+                  color: OnlyShroomsTheme.cream.withValues(alpha: 0.7),
                 ),
               ),
             ],

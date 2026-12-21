@@ -9,6 +9,7 @@ import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
 import 'package:onlyshrooms/features/grzybiarze/grzybiarze_controller.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 class ZadanieDetailPage extends ConsumerStatefulWidget {
   const ZadanieDetailPage({super.key, required this.id, this.returnToPath});
@@ -89,14 +90,7 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
     final z = ctrl.selected;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: OnlyShroomsTheme.forest,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        toolbarHeight: kToolbarHeight,
+      appBar: ForestAppBar(
         leading: BackButton(
           onPressed: () => popOrGo(context, widget.returnToPath ?? '/zadania'),
         ),
@@ -106,9 +100,11 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          if (z != null && _canManage)
-            IconButton(
-              tooltip: 'Edytuj',
+          if (z != null && _canManage) ...[
+            AppBarOutlineButton(
+              label: 'Edytuj',
+              icon: Icons.edit_outlined,
+              compact: context.isCompact,
               onPressed: () {
                 final location = Uri(
                   path: '/zadania/${z.id}/edit',
@@ -119,14 +115,15 @@ class _ZadanieDetailPageState extends ConsumerState<ZadanieDetailPage> {
                 );
                 context.push(location.toString());
               },
-              icon: const Icon(Icons.edit),
             ),
+            const SizedBox(width: 12),
+          ],
         ],
       ),
       body: ctrl.detailLoading
           ? const Center(child: CircularProgressIndicator())
           : z == null
-          ? const Center(child: Text('Nie znaleziono'))
+          ? const EmptyForestMessage('Nie znaleziono')
           : _OverviewTab(
               itemId: z.id,
               grzybobranieName: _grzybobranieName,
@@ -170,36 +167,95 @@ class _OverviewTab extends ConsumerWidget {
         ? 'Wczytywanie…'
         : grzybobranieError != null
         ? 'Nie udało się wczytać nazwy — id: $grzybobranieId'
-        : '${grzybobranieName ?? 'Grzybobranie'} ($grzybobranieId)';
+        : grzybobranieName ?? 'Grzybobranie (#$grzybobranieId)';
     final createdBy = _userLabel(z.createdById);
     final assignedTo = _userLabel(z.assignedToId);
 
     return AdaptivePage(
       child: SingleChildScrollView(
-        child: Container(
-          padding: context.pagePadding,
-          decoration: BoxDecoration(
-            color: OnlyShroomsTheme.detailPanelBackground,
-            borderRadius: BorderRadius.circular(16),
-          ),
+        child: PaperPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (compact) ...[
-                _stackRow('Status', z.status?.label ?? '—'),
-                _stackRow('Grzybobranie', grzybobranie),
-                _stackRow('Utworzone przez', createdBy),
-                _stackRow('Przypisane do', assignedTo),
-              ] else ...[
-                _row('Status', z.status?.label ?? '—'),
-                _row('Grzybobranie', grzybobranie),
-                _row('Utworzone przez', createdBy),
-                _row('Przypisane do', assignedTo),
-              ],
-              const SizedBox(height: 12),
+              DetailMeta(
+                label: 'Status',
+                icon: Icons.flag_outlined,
+                value: z.status?.label ?? '—',
+                stacked: compact,
+                trailing: z.status == null
+                    ? null
+                    : StatusPill(
+                        label: z.status!.label,
+                        color: zadanieStatusColor(z.status!),
+                      ),
+              ),
+              DetailMeta(
+                label: 'Grzybobranie',
+                icon: Icons.forest_outlined,
+                value: grzybobranie,
+                stacked: compact,
+                trailing: grzybobranieId == null
+                    ? null
+                    : InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () =>
+                            context.push('/grzybobrania/$grzybobranieId'),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  grzybobranie,
+                                  style: Theme.of(context).textTheme.bodyLarge
+                                      ?.copyWith(
+                                        color: OnlyShroomsTheme.moss,
+                                        fontWeight: FontWeight.w600,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: OnlyShroomsTheme.moss
+                                            .withValues(alpha: 0.4),
+                                      ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.open_in_new,
+                                size: 15,
+                                color: OnlyShroomsTheme.moss,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+              DetailMeta(
+                label: 'Utworzone przez',
+                icon: Icons.person_outline,
+                value: createdBy,
+                stacked: compact,
+              ),
+              DetailMeta(
+                label: 'Przypisane do',
+                icon: Icons.assignment_ind_outlined,
+                value: assignedTo,
+                stacked: compact,
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Divider(),
+              ),
               Text('Opis', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(z.opis?.isNotEmpty == true ? z.opis! : 'Brak opisu'),
+              const SizedBox(height: 6),
+              Text(
+                z.opis?.isNotEmpty == true ? z.opis! : 'Brak opisu',
+                style: z.opis?.isNotEmpty == true
+                    ? Theme.of(context).textTheme.bodyMedium
+                    : Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: OnlyShroomsTheme.bark.withValues(alpha: 0.6),
+                        fontStyle: FontStyle.italic,
+                      ),
+              ),
             ],
           ),
         ),
@@ -215,38 +271,5 @@ class _OverviewTab extends ConsumerWidget {
     return grzybiarzeError == null
         ? 'id: $id'
         : 'id: $id (nie udało się wczytać nazwy)';
-  }
-
-  Widget _row(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              label,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          Expanded(child: Text(value)),
-        ],
-      ),
-    );
-  }
-
-  Widget _stackRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 2),
-          Text(value),
-        ],
-      ),
-    );
   }
 }

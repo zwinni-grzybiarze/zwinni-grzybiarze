@@ -202,7 +202,9 @@ class MockGrzybobranieRepository implements GrzybobranieRepository {
       throw StateError('Cannot update a zadanie without a grzybobranie');
     }
     final g = _require(grzybobranieId);
-    final tasks = g.zadania.map((t) => t.id == zadanie.id ? zadanie : t).toList();
+    final tasks = g.zadania
+        .map((t) => t.id == zadanie.id ? zadanie : t)
+        .toList();
     await update(g.copyWith(zadania: tasks));
     return zadanie;
   }
@@ -225,7 +227,11 @@ class MockGrzybobranieRepository implements GrzybobranieRepository {
   }
 
   @override
-  Future<void> addCzlonnek(String grzybobranieId, Grzybiarz member, {required String rola}) async {
+  Future<void> addCzlonnek(
+    String grzybobranieId,
+    Grzybiarz member, {
+    required String rola,
+  }) async {
     final g = _require(grzybobranieId);
     if (g.czlonkowie.any((c) => c.id == member.id)) return;
     final withRole = Grzybiarz(
@@ -241,7 +247,11 @@ class MockGrzybobranieRepository implements GrzybobranieRepository {
   }
 
   @override
-  Future<void> updateCzlonnekRole(String grzybobranieId, String grzybiarzId, {required String rola}) async {
+  Future<void> updateCzlonnekRole(
+    String grzybobranieId,
+    String grzybiarzId, {
+    required String rola,
+  }) async {
     final g = _require(grzybobranieId);
     final members = g.czlonkowie.map((member) {
       if (member.id != grzybiarzId) return member;

@@ -30,7 +30,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
         :root {
-            color-scheme: light dark;
+            color-scheme: dark;
         }
 
         html,
@@ -45,27 +45,36 @@
             justify-content: center;
             padding: 24px;
             box-sizing: border-box;
-            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+            font-family: Outfit, system-ui, -apple-system, Segoe UI, sans-serif;
             line-height: 1.5;
+            background: #1B4332;
+            color: #F0EAD2;
         }
 
         .oidc-card {
             max-width: 32rem;
             text-align: center;
+            padding: 28px 24px;
+            border-radius: 20px;
+            background: rgba(8, 28, 21, 0.46);
+            border: 1px solid rgba(240, 234, 210, 0.35);
+            box-shadow: 0 18px 40px rgba(8, 28, 21, 0.28);
         }
 
         .oidc-card h3 {
             margin: 0 0 0.5rem;
             font-weight: 600;
+            color: #F0EAD2;
         }
 
         .oidc-card p {
             margin: 0.25rem 0;
             opacity: 0.85;
+            color: #F0EAD2;
         }
 
         .oidc-card[data-state="error"] h3 {
-            color: #c0392b;
+            color: #D4A373;
         }
     </style>
 </head>

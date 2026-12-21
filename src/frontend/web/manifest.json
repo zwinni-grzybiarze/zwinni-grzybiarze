@@ -6,7 +6,7 @@
     "scope": "/",
     "display": "standalone",
     "background_color": "#1B4332",
-    "theme_color": "#2D6A4F",
+    "theme_color": "#1B4332",
     "description": "OnlyShrooms — manage grzybobrania with your crew",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,

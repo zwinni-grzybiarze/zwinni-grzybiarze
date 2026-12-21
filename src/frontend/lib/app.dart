@@ -19,7 +19,21 @@ class OnlyShroomsApp extends ConsumerWidget {
         fit: StackFit.expand,
         children: [
           Image.asset('assets/images/app_background.png', fit: BoxFit.cover),
-          const ColoredBox(color: Color(0x66000000)),
+          const ColoredBox(color: Color(0x3A081C15)),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x4D1B4332),
+                  Color(0x0A000000),
+                  Color(0x661B4332),
+                ],
+                stops: [0, 0.45, 1],
+              ),
+            ),
+          ),
           ?child,
         ],
       ),

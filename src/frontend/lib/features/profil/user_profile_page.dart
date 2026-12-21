@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/core/navigation.dart';
+import 'package:onlyshrooms/core/responsive.dart';
 import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/profil/delete_user_action.dart';
 import 'package:onlyshrooms/features/profil/profile_card.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 final _userProfileProvider = FutureProvider.autoDispose
     .family<Grzybiarz, String>((ref, id) {
@@ -34,44 +36,35 @@ class UserProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(_userProfileProvider(userId));
     final me = ref.watch(authControllerProvider).user;
-    final cream = OnlyShroomsTheme.cream;
+    final ink = OnlyShroomsTheme.bark;
     final isSelf = me?.id == userId;
     final canDelete = me?.isAdmin == true && !isSelf;
     final loadedUser = async.valueOrNull;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: OnlyShroomsTheme.forest,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
+      appBar: ForestAppBar(
         leading: BackButton(onPressed: () => popOrGo(context, '/uzytkownicy')),
         title: const Text('Profil'),
         actions: [
-          if (canDelete && loadedUser != null)
-            IconButton(
+          if (canDelete && loadedUser != null) ...[
+            AppBarOutlineButton(
+              label: 'Usuń',
               tooltip: 'Usuń użytkownika',
-              icon: const Icon(Icons.delete_outline),
+              icon: Icons.delete_outline,
+              compact: context.isCompact,
+              iconAtEnd: true,
               onPressed: () => _deleteUser(context, ref, loadedUser),
             ),
+            const SizedBox(width: 12),
+          ],
         ],
       ),
       body: async.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: OnlyShroomsTheme.cream),
         ),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'Nie udało się wczytać profilu: $e',
-              style: TextStyle(color: cream),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
+        error: (e, _) =>
+            EmptyForestMessage('Nie udało się wczytać profilu: $e'),
         data: (user) {
           final email = isSelf ? (me?.email ?? user.email) : null;
           final effectiveRole = isSelf ? (me?.rola ?? user.rola) : user.rola;
@@ -82,15 +75,25 @@ class UserProfilePage extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CircleAvatar(
-                      radius: 48,
-                      backgroundColor: OnlyShroomsTheme.moss,
-                      child: Text(
-                        _initials(user),
-                        style: const TextStyle(
-                          color: OnlyShroomsTheme.cream,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: OnlyShroomsTheme.moss.withValues(alpha: 0.45),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: CircleAvatar(
+                        radius: 44,
+                        backgroundColor: OnlyShroomsTheme.moss,
+                        child: Text(
+                          _initials(user),
+                          style: const TextStyle(
+                            color: OnlyShroomsTheme.cream,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
@@ -99,10 +102,7 @@ class UserProfilePage extends ConsumerWidget {
                       user.displayName,
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            color: cream,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          ?.copyWith(color: ink, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 10),
                     UserRoleBadge(rola: effectiveRole),
@@ -111,7 +111,7 @@ class UserProfilePage extends ConsumerWidget {
                       Text(
                         email,
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: cream.withValues(alpha: 0.85)),
+                        style: TextStyle(color: ink.withValues(alpha: 0.78)),
                       ),
                     ],
                     if (user.pendingEmail != null)
@@ -120,9 +120,7 @@ class UserProfilePage extends ConsumerWidget {
                         child: Text(
                           'Oczekujące potwierdzenie: ${user.pendingEmail}',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: cream.withValues(alpha: 0.85),
-                          ),
+                          style: TextStyle(color: ink.withValues(alpha: 0.78)),
                         ),
                       ),
                   ],

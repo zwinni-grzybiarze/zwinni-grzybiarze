@@ -20,7 +20,6 @@ class AuthTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cream = OnlyShroomsTheme.cream;
     final bark = OnlyShroomsTheme.bark;
 
     return TextField(
@@ -28,11 +27,7 @@ class AuthTextField extends StatelessWidget {
       obscureText: obscureText,
       keyboardType: keyboardType,
       autocorrect: false,
-      style: TextStyle(
-        color: bark,
-        fontWeight: FontWeight.w500,
-        fontSize: 16,
-      ),
+      style: TextStyle(color: bark, fontWeight: FontWeight.w500, fontSize: 16),
       cursorColor: OnlyShroomsTheme.moss,
       onSubmitted: onSubmitted,
       decoration: InputDecoration(
@@ -42,23 +37,21 @@ class AuthTextField extends StatelessWidget {
           fontWeight: FontWeight.w400,
         ),
         filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.94),
+        fillColor: OnlyShroomsTheme.paper.withValues(alpha: 0.96),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: cream.withValues(alpha: 0.35),
-          ),
+          borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
+          borderSide: const BorderSide(color: OnlyShroomsTheme.paperBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(OnlyShroomsTheme.radiusSm),
           borderSide: const BorderSide(
             color: OnlyShroomsTheme.moss,
             width: 1.5,

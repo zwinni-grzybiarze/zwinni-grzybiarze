@@ -15,9 +15,9 @@ enum GrzybobranieStatus {
 
   /// Default list filters: every status except archived.
   static Set<GrzybobranieStatus> get defaultListFilters => {
-        for (final s in GrzybobranieStatus.values)
-          if (!s.isArchived) s,
-      };
+    for (final s in GrzybobranieStatus.values)
+      if (!s.isArchived) s,
+  };
 
   static GrzybobranieStatus? tryParse(String? raw) {
     if (raw == null || raw.isEmpty) return null;

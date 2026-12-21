@@ -9,10 +9,7 @@ NoTransitionPage<void> noTransitionPage({
   required GoRouterState state,
   required Widget child,
 }) {
-  return NoTransitionPage<void>(
-    key: state.pageKey,
-    child: child,
-  );
+  return NoTransitionPage<void>(key: state.pageKey, child: child);
 }
 
 /// Soft fade + slight vertical drift for auth screens (login ↔ register, etc.).

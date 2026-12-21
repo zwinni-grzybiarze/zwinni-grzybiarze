@@ -29,3 +29,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/app_background.png
+    - assets/mushrooms.png
+  fonts:
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit.ttf
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces.ttf

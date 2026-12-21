@@ -7,6 +7,8 @@ import 'package:onlyshrooms/data/grzybiarz/grzybiarz_repository.dart';
 import 'package:onlyshrooms/domain/grzybiarz.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
 import 'package:onlyshrooms/features/profil/delete_user_action.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
+import 'package:onlyshrooms/core/responsive.dart';
 
 final usersListProvider = FutureProvider.autoDispose<List<Grzybiarz>>((ref) {
   final repository = ref.watch(grzybiarzRepositoryProvider);
@@ -21,16 +23,9 @@ class UsersListPage extends ConsumerWidget {
     final async = ref.watch(usersListProvider);
     final me = ref.watch(authControllerProvider).user;
     final isAdmin = me?.isAdmin == true;
-    final cream = OnlyShroomsTheme.cream;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: OnlyShroomsTheme.forest,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
+      appBar: ForestAppBar(
         leading: BackButton(onPressed: () => popOrGo(context, '/profil')),
         title: const Text('Użytkownicy'),
       ),
@@ -38,64 +33,71 @@ class UsersListPage extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(color: OnlyShroomsTheme.cream),
         ),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'Nie udało się wczytać listy: $e',
-              style: TextStyle(color: cream),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
+        error: (e, _) => EmptyForestMessage('Nie udało się wczytać listy: $e'),
         data: (users) {
           if (users.isEmpty) {
-            return Center(
-              child: Text(
-                'Brak użytkowników.',
-                style: TextStyle(color: cream.withValues(alpha: 0.85)),
-              ),
-            );
+            return const EmptyForestMessage('Brak użytkowników.');
           }
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            itemCount: users.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final user = users[index];
-              final canDelete = isAdmin && user.id != me?.id;
-              return Material(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-                child: ListTile(
-                  title: Text(user.displayName, style: TextStyle(color: cream)),
-                  trailing: canDelete
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Usuń użytkownika',
-                              icon: Icon(
-                                Icons.delete_outline,
-                                color: cream.withValues(alpha: 0.85),
-                              ),
-                              onPressed: () =>
-                                  confirmAndDeleteUser(context, ref, user),
-                            ),
-                            Icon(
-                              Icons.chevron_right,
-                              color: cream.withValues(alpha: 0.7),
-                            ),
-                          ],
-                        )
-                      : Icon(
-                          Icons.chevron_right,
-                          color: cream.withValues(alpha: 0.7),
+          return AdaptivePage(
+            child: ListView.separated(
+              itemCount: users.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final user = users[index];
+                final canDelete = isAdmin && user.id != me?.id;
+                return ForestListCard(
+                  accent: user.rola == 'Admin'
+                      ? OnlyShroomsTheme.leaf
+                      : OnlyShroomsTheme.moss,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    leading: CircleAvatar(
+                      backgroundColor: user.rola == 'Admin'
+                          ? OnlyShroomsTheme.leaf
+                          : OnlyShroomsTheme.moss,
+                      foregroundColor: OnlyShroomsTheme.cream,
+                      child: Text(
+                        user.imie.isNotEmpty ? user.imie[0].toUpperCase() : '?',
+                      ),
+                    ),
+                    title: Text(
+                      user.displayName,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: StatusPill(
+                          label: Grzybiarz.formatRole(user.rola),
+                          color: user.rola == 'Admin'
+                              ? OnlyShroomsTheme.leaf
+                              : OnlyShroomsTheme.moss,
                         ),
-                  onTap: () => context.push('/uzytkownicy/${user.id}'),
-                ),
-              );
-            },
+                      ),
+                    ),
+                    trailing: canDelete
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Usuń użytkownika',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () =>
+                                    confirmAndDeleteUser(context, ref, user),
+                              ),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          )
+                        : const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/uzytkownicy/${user.id}'),
+                  ),
+                );
+              },
+            ),
           );
         },
       ),

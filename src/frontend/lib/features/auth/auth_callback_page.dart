@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:onlyshrooms/app_theme.dart';
 import 'package:onlyshrooms/features/auth/auth_controller.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 /// Landing page for the OAuth redirect (`/auth/callback`).
 ///
@@ -10,10 +11,7 @@ import 'package:onlyshrooms/features/auth/auth_controller.dart';
 /// URL here. The widget hands it off to [AuthController.completeGoogleLogin],
 /// which exchanges it for a JWT, and then navigates to `/`.
 class AuthCallbackPage extends ConsumerStatefulWidget {
-  const AuthCallbackPage({
-    super.key,
-    required this.code,
-  });
+  const AuthCallbackPage({super.key, required this.code});
 
   final String? code;
 
@@ -38,9 +36,7 @@ class _AuthCallbackPageState extends ConsumerState<AuthCallbackPage> {
     }
 
     try {
-      await ref
-          .read(authControllerProvider.notifier)
-          .completeGoogleLogin(code);
+      await ref.read(authControllerProvider.notifier).completeGoogleLogin(code);
 
       if (mounted) context.go('/');
     } catch (e) {
@@ -51,28 +47,24 @@ class _AuthCallbackPageState extends ConsumerState<AuthCallbackPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              OnlyShroomsTheme.bark,
-              OnlyShroomsTheme.forest,
-              OnlyShroomsTheme.moss,
-            ],
+      backgroundColor: Colors.transparent,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: AuthGlassCard(
+              child: _error != null
+                  ? _ErrorView(
+                      error: _error!,
+                      onRetry: () {
+                        setState(() => _error = null);
+                        _handleCallback();
+                      },
+                    )
+                  : const _LoadingView(),
+            ),
           ),
-        ),
-        child: Center(
-          child: _error != null
-              ? _ErrorView(
-                  error: _error!,
-                  onRetry: () {
-                    setState(() => _error = null);
-                    _handleCallback();
-                  },
-                )
-              : const _LoadingView(),
         ),
       ),
     );
@@ -87,11 +79,11 @@ class _LoadingView extends StatelessWidget {
     return const Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CircularProgressIndicator(color: OnlyShroomsTheme.cream),
+        CircularProgressIndicator(color: OnlyShroomsTheme.moss),
         SizedBox(height: 24),
         Text(
           'Logowanie…',
-          style: TextStyle(color: OnlyShroomsTheme.cream, fontSize: 16),
+          style: TextStyle(color: OnlyShroomsTheme.bark, fontSize: 16),
         ),
       ],
     );
@@ -106,42 +98,39 @@ class _ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.error_outline, color: OnlyShroomsTheme.cream, size: 48),
-          const SizedBox(height: 16),
-          Text(
-            'Logowanie nie powiodło się',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: OnlyShroomsTheme.cream,
-                  fontWeight: FontWeight.w600,
-                ),
-            textAlign: TextAlign.center,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.error_outline,
+          color: OnlyShroomsTheme.amber,
+          size: 48,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Logowanie nie powiodło się',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            color: OnlyShroomsTheme.bark,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: 8),
-          Text(
-            error,
-            style: const TextStyle(
-              color: OnlyShroomsTheme.cream,
-              fontSize: 13,
-            ),
-            textAlign: TextAlign.center,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          error,
+          style: TextStyle(
+            color: OnlyShroomsTheme.bark.withValues(alpha: 0.82),
+            fontSize: 13,
           ),
-          const SizedBox(height: 24),
-          OutlinedButton.icon(
-            onPressed: () => context.go('/login'),
-            icon: const Icon(Icons.arrow_back),
-            label: const Text('Wróć do logowania'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: OnlyShroomsTheme.cream,
-              side: const BorderSide(color: OnlyShroomsTheme.cream),
-            ),
-          ),
-        ],
-      ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 24),
+        OutlinedButton.icon(
+          onPressed: () => context.go('/login'),
+          icon: const Icon(Icons.arrow_back),
+          label: const Text('Wróć do logowania'),
+        ),
+      ],
     );
   }
 }

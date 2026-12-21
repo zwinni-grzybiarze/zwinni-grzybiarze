@@ -18,6 +18,7 @@ import 'package:onlyshrooms/features/shell/main_shell.dart';
 import 'package:onlyshrooms/features/zadania/detail_page.dart';
 import 'package:onlyshrooms/features/zadania/edit_page.dart';
 import 'package:onlyshrooms/features/zadania/list_page.dart';
+import 'package:onlyshrooms/ui/forest_chrome.dart';
 
 /// Created once; auth changes refresh redirects via [refreshListenable].
 final goRouterProvider = Provider<GoRouter>((ref) {
@@ -33,7 +34,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       if (!current.ready) return null;
 
       final matched = state.matchedLocation;
-      final isPublicAuth = matched == '/login' ||
+      final isPublicAuth =
+          matched == '/login' ||
           matched == '/register' ||
           matched == '/auth/callback' ||
           matched == '/auth/confirmed' ||
@@ -77,9 +79,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/auth/callback',
         pageBuilder: (context, state) => authTransitionPage(
           state: state,
-          child: AuthCallbackPage(
-            code: state.uri.queryParameters['code'],
-          ),
+          child: AuthCallbackPage(code: state.uri.queryParameters['code']),
         ),
       ),
       GoRoute(
@@ -100,9 +100,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/auth/reset-password',
         pageBuilder: (context, state) => authTransitionPage(
           state: state,
-          child: ResetPasswordPage(
-            token: state.uri.queryParameters['token'],
-          ),
+          child: ResetPasswordPage(token: state.uri.queryParameters['token']),
         ),
       ),
 
@@ -146,26 +144,20 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/uzytkownicy',
-        pageBuilder: (context, state) => noTransitionPage(
-          state: state,
-          child: const UsersListPage(),
-        ),
+        pageBuilder: (context, state) =>
+            noTransitionPage(state: state, child: const UsersListPage()),
       ),
       GoRoute(
         path: '/uzytkownicy/:id',
         pageBuilder: (context, state) => noTransitionPage(
           state: state,
-          child: UserProfilePage(
-            userId: state.pathParameters['id']!,
-          ),
+          child: UserProfilePage(userId: state.pathParameters['id']!),
         ),
       ),
       GoRoute(
         path: '/grzybobrania/new',
-        pageBuilder: (context, state) => noTransitionPage(
-          state: state,
-          child: const GrzybobranieEditPage(),
-        ),
+        pageBuilder: (context, state) =>
+            noTransitionPage(state: state, child: const GrzybobranieEditPage()),
       ),
       GoRoute(
         path: '/grzybobrania/:id',
@@ -218,7 +210,15 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      body: Center(child: Text('Nie znaleziono: ${state.error}')),
+      body: EmptyForestMessage(
+        'Nie znaleziono: ${state.error}',
+        icon: Icons.error_outline,
+        action: FilledButton.icon(
+          onPressed: () => context.go('/'),
+          icon: const Icon(Icons.home_outlined),
+          label: const Text('Strona główna'),
+        ),
+      ),
     ),
   );
 });

@@ -19,6 +19,8 @@ import 'package:onlyshrooms/features/grzybobrania/grzybobrania_controller.dart';
 import 'package:onlyshrooms/features/zadania/detail_page.dart';
 import 'package:onlyshrooms/features/zadania/zadania_controller.dart';
 
+import '../text_finder.dart';
+
 void main() {
   testWidgets(
     'admin can edit unjoined grzybobranie, manage its tasks and members',
@@ -44,53 +46,52 @@ void main() {
       expect(find.byTooltip('Usuń'), findsOneWidget);
 
       // Zadania tab: FAB + per-task edit/archive buttons visible.
-      await tester.tap(find.text('Zadania'));
+      await tester.tap(findTextIgnoreCase('Zadania'));
       await tester.pumpAndSettle();
-      expect(find.text('Dodaj zadanie'), findsOneWidget);
+      expect(findTextIgnoreCase('Dodaj zadanie'), findsOneWidget);
       expect(find.byTooltip('Edytuj zadanie'), findsOneWidget);
       expect(find.byTooltip('Archiwizuj zadanie'), findsOneWidget);
 
       // Członkowie tab: FAB + manage icon for other members visible.
-      await tester.tap(find.text('Członkowie'));
+      await tester.tap(findTextIgnoreCase('Członkowie'));
       await tester.pumpAndSettle();
-      expect(find.text('Dodaj członka'), findsOneWidget);
+      expect(findTextIgnoreCase('Dodaj członka'), findsOneWidget);
       expect(find.byIcon(Icons.more_vert), findsNWidgets(2));
     },
   );
 
-  testWidgets(
-    'regular member cannot edit grzybobranie or manage members',
-    (tester) async {
-      const member = Grzybiarz(
-        id: '8',
-        imie: 'Jan',
-        nazwisko: 'Grzyb',
-        rola: 'Uzytkownik',
-      );
-      final dio = _createDio();
+  testWidgets('regular member cannot edit grzybobranie or manage members', (
+    tester,
+  ) async {
+    const member = Grzybiarz(
+      id: '8',
+      imie: 'Jan',
+      nazwisko: 'Grzyb',
+      rola: 'Uzytkownik',
+    );
+    final dio = _createDio();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _overrides(dio, member),
-          child: const MaterialApp(home: GrzybobranieDetailPage(id: '1')),
-        ),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(dio, member),
+        child: const MaterialApp(home: GrzybobranieDetailPage(id: '1')),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Edytuj'), findsNothing);
-      expect(find.byTooltip('Usuń'), findsNothing);
+    expect(find.byTooltip('Edytuj'), findsNothing);
+    expect(find.byTooltip('Usuń'), findsNothing);
 
-      await tester.tap(find.text('Zadania'));
-      await tester.pumpAndSettle();
-      expect(find.text('Dodaj zadanie'), findsOneWidget);
-      expect(find.byTooltip('Edytuj zadanie'), findsOneWidget);
+    await tester.tap(findTextIgnoreCase('Zadania'));
+    await tester.pumpAndSettle();
+    expect(findTextIgnoreCase('Dodaj zadanie'), findsOneWidget);
+    expect(find.byTooltip('Edytuj zadanie'), findsOneWidget);
 
-      await tester.tap(find.text('Członkowie'));
-      await tester.pumpAndSettle();
-      expect(find.text('Dodaj członka'), findsNothing);
-      expect(find.byIcon(Icons.more_vert), findsNothing);
-    },
-  );
+    await tester.tap(findTextIgnoreCase('Członkowie'));
+    await tester.pumpAndSettle();
+    expect(findTextIgnoreCase('Dodaj członka'), findsNothing);
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+  });
 
   testWidgets('admin can edit task from unjoined grzybobranie', (tester) async {
     const admin = Grzybiarz(
@@ -155,22 +156,22 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Nazwa'),
+        findWidgetWithTextIgnoreCase(TextFormField, 'Nazwa'),
         'Zmieniona wyprawa',
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Zapisz'));
+      await tester.tap(findWidgetWithTextIgnoreCase(FilledButton, 'Zapisz'));
       await tester.pumpAndSettle();
 
       // Back on detail page without refresh: title updated AND organizer still can manage.
-      expect(find.text('Grzybobranie „Zmieniona wyprawa”'), findsOneWidget);
+      expect(findTextIgnoreCase('Grzybobranie „Zmieniona wyprawa”'), findsOneWidget);
       expect(find.byTooltip('Edytuj'), findsOneWidget);
       expect(find.byTooltip('Usuń'), findsOneWidget);
 
-      await tester.tap(find.text('Członkowie'));
+      await tester.tap(findTextIgnoreCase('Członkowie'));
       await tester.pumpAndSettle();
-      expect(find.text('Dodaj członka'), findsOneWidget);
-      expect(find.text('Ada Las'), findsOneWidget);
-      expect(find.text('Jan Grzyb'), findsOneWidget);
+      expect(findTextIgnoreCase('Dodaj członka'), findsOneWidget);
+      expect(findTextIgnoreCase('Ada Las'), findsOneWidget);
+      expect(findTextIgnoreCase('Jan Grzyb'), findsOneWidget);
       expect(find.byIcon(Icons.more_vert), findsOneWidget);
     },
   );
@@ -196,21 +197,21 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Zadania'));
+      await tester.tap(findTextIgnoreCase('Zadania'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Koszyk'), findsOneWidget);
-      expect(find.text('Stare zadanie'), findsNothing);
+      expect(findTextIgnoreCase('Koszyk'), findsOneWidget);
+      expect(findTextIgnoreCase('Stare zadanie'), findsNothing);
 
       await tester.tap(find.byTooltip('Archiwizuj zadanie'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Archiwizuj'));
+      await tester.tap(findWidgetWithTextIgnoreCase(FilledButton, 'Archiwizuj'));
       await tester.pumpAndSettle();
 
       expect(adapter.lastTaskPutBody?['status'], 'Zarchiwizowane');
       expect(adapter.lastTaskPutBody?['grzybobranieId'], 1);
-      expect(find.text('Koszyk'), findsNothing);
-      expect(find.text('Brak zadań'), findsOneWidget);
+      expect(findTextIgnoreCase('Koszyk'), findsNothing);
+      expect(findTextIgnoreCase('Brak zadań'), findsOneWidget);
     },
   );
 }
