@@ -27,7 +27,7 @@ Usage: ./deploy-live.sh [--devtest] [--tag NAME] [--configuration Release|Debug]
   Default:   onlyshrooms on :18080 (develop live)
   --devtest: onlyshrooms-devtest on :21370 (grzyby-test.ohmmycode.dev)
              Leaves the live :18080 container running; separate DB volume;
-             shares .env but overrides Frontend__Url for the test host.
+             unique proxy DNS name; shares .env but overrides Frontend__Url.
 
   Local: docker compose up (compose.yml). Not this script.
 EOF
