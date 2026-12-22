@@ -469,6 +469,15 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
     }
   }
 
+  String _assigneeLabel(Zadanie zadanie, List<Grzybiarz> members) {
+    final id = zadanie.assignedToId;
+    if (id == null || id.isEmpty) return 'Nieprzypisane';
+    for (final member in members) {
+      if (member.id == id) return member.displayName;
+    }
+    return 'id: $id';
+  }
+
   @override
   Widget build(BuildContext context) {
     final event = ref.watch(grzybobraniaControllerProvider).selected;
@@ -514,11 +523,12 @@ class _ZadaniaTabState extends ConsumerState<_ZadaniaTab> {
                         const SizedBox(height: 6),
                     itemBuilder: (context, index) {
                       final zadanie = _zadania[index];
+                      final status = zadanie.status?.label ?? 'Bez statusu';
                       return Card(
                         child: ListTile(
                           title: Text(zadanie.nazwa),
                           subtitle: Text(
-                            zadanie.status?.label ?? 'Bez statusu',
+                            '$status · ${_assigneeLabel(zadanie, event?.czlonkowie ?? const [])}',
                           ),
                           trailing: canManageTasks
                               ? Row(
